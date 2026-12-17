@@ -1,8 +1,8 @@
-ï»¿'use client'
+'use client'
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { supabase } from '../lib/supabase'
+import { supabase } from '../../lib/supabase'
 
 export default function Home() {
   const [estaLogueado, setEstaLogueado] = useState(false)
@@ -30,7 +30,7 @@ export default function Home() {
     )
   }
 
-  // Si no estÃ¡ logueado, mostrar pantalla de bloqueo
+  // Si no está logueado, mostrar pantalla de bloqueo
   if (!estaLogueado) {
     return (
       <div style={{ width: '100%', minHeight: '100vh', backgroundColor: '#F8FAFC', fontFamily: 'system-ui, -apple-system, sans-serif', display: 'flex', flexDirection: 'column' }}>
@@ -42,19 +42,19 @@ export default function Home() {
 
         <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div style={{ backgroundColor: '#FFFFFF', padding: '40px 32px', borderRadius: '24px', border: '1px solid #E2E8F0', boxShadow: '0 10px 30px rgba(0,0,0,0.08)', textAlign: 'center', maxWidth: '460px', width: '100%' }}>
-            <div style={{ fontSize: '40px', marginBottom: '16px' }}>ðŸ”’</div>
+            <div style={{ fontSize: '40px', marginBottom: '16px' }}>??</div>
             <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 10px 0', color: '#0F172A', fontFamily: 'Georgia, serif' }}>
               Acceso Exclusivo para Miembros
             </h2>
             <p style={{ fontSize: '14px', color: '#64748B', margin: '0 0 28px 0', lineHeight: '1.6' }}>
-              Crea una cuenta gratuita o inicia sesiÃ³n para ver el marketplace, directorio, precios y reportes del mercado porcino.
+              Crea una cuenta gratuita o inicia sesión para ver el marketplace, directorio, precios y reportes del mercado porcino.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <Link href="/registro" style={{ backgroundColor: '#C81D25', color: '#FFFFFF', padding: '12px 20px', borderRadius: '12px', textDecoration: 'none', fontSize: '14px', fontWeight: '700', flex: 1 }}>
                 Crear Cuenta
               </Link>
               <Link href="/login" style={{ backgroundColor: '#F1F5F9', color: '#0F172A', padding: '12px 20px', borderRadius: '12px', textDecoration: 'none', fontSize: '14px', fontWeight: '700', border: '1px solid #CBD5E1', flex: 1 }}>
-                Iniciar SesiÃ³n
+                Iniciar Sesión
               </Link>
             </div>
           </div>
@@ -63,7 +63,7 @@ export default function Home() {
     )
   }
 
-  // Si estÃ¡ logueado, mostrar inicio completo
+  // Si está logueado, mostrar inicio completo
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '20px', fontFamily: 'system-ui, -apple-system, sans-serif', backgroundColor: '#F8FAFC', minHeight: '100vh' }}>
       
@@ -84,7 +84,7 @@ export default function Home() {
             }}
             style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: 'none', padding: '8px 16px', borderRadius: '10px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}
           >
-            Cerrar SesiÃ³n
+            Cerrar Sesión
           </button>
         </div>
       </div>
@@ -95,10 +95,10 @@ export default function Home() {
           Bienvenido a la plataforma oficial
         </h2>
         <p style={{ fontSize: '16px', color: '#64748B', maxWidth: '600px', margin: '0 auto 30px auto' }}>
-          Explora el marketplace, consulta los precios actualizados del mercado porcino y conÃ©ctate con productores de todo el paÃ­s.
+          Explora el marketplace, consulta los precios actualizados del mercado porcino y conéctate con productores de todo el país.
         </p>
 
-        {/* Tarjetas de acceso rÃ¡pido (sin caracteres raros) */}
+        {/* Tarjetas de acceso rápido (sin caracteres raros) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginTop: '20px' }}>
           
           <Link href="/marketplace" style={{ padding: '24px', backgroundColor: '#EFF6FF', borderRadius: '16px', textDecoration: 'none', border: '1px solid #BFDBFE' }}>
