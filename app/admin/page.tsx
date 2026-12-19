@@ -1,10 +1,12 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
+import { esCorreoAdmin } from '../../lib/admins'
 import Link from 'next/link'
 
 export default function Admin() {
   const [esAdmin, setEsAdmin] = useState(false)
+  const [correoAdmin, setCorreoAdmin] = useState('')
   const [cargandoAuth, setCargandoAuth] = useState(true)
   const [pendientes, setPendientes] = useState<any[]>([])
   const [usuariosCount, setUsuariosCount] = useState(0)
@@ -28,8 +30,9 @@ export default function Admin() {
   const verificarAdministrador = async () => {
     const { data: { session } } = await supabase.auth.getSession()
     
-    if (session?.user?.email === 'anonimusrofri@gmail.com') {
+    if (esCorreoAdmin(session?.user?.email)) {
       setEsAdmin(true)
+      setCorreoAdmin(session?.user?.email || '')
     } else {
       setEsAdmin(false)
     }
@@ -139,7 +142,7 @@ export default function Admin() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
         <div>
           <h1 style={{ fontSize: '28px', fontWeight: '800', color: '#0B2545', margin: '0 0 6px 0' }}>Panel de Administracion</h1>
-          <p style={{ fontSize: '14px', color: '#64748B', margin: 0 }}>Administrador: anonimusrofri@gmail.com</p>
+          <p style={{ fontSize: '14px', color: '#64748B', margin: 0 }}>Administrador: {correoAdmin}</p>
         </div>
         <Link href="/" style={{ color: '#0B2545', textDecoration: 'none', fontSize: '14px', fontWeight: '600' }}>
           Volver al inicio
