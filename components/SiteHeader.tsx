@@ -108,7 +108,7 @@ export default function SiteHeader() {
             Mi Perfil
           </Link>
           {esAdmin && (
-            <Link href="/admin" className={styles.adminBtn}>
+            <Link href="/admin/tabs" className={styles.adminBtn}>
               Panel Admin
             </Link>
           )}
@@ -146,7 +146,7 @@ export default function SiteHeader() {
             Mi Perfil
           </Link>
           {esAdmin && (
-            <Link href="/admin" className={styles.mobileAdmin}>
+            <Link href="/admin/tabs" className={styles.mobileAdmin}>
               Panel Admin
             </Link>
           )}
