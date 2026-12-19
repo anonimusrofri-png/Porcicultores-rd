@@ -34,12 +34,6 @@ export default function Home() {
   if (!estaLogueado) {
     return (
       <div style={{ width: '100%', minHeight: '100vh', backgroundColor: '#F8FAFC', fontFamily: 'system-ui, -apple-system, sans-serif', display: 'flex', flexDirection: 'column' }}>
-        <header style={{ backgroundColor: '#0B2545', color: '#FFFFFF', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontWeight: '700', fontSize: '20px', fontFamily: 'Georgia, serif' }}>
-            PORCICULTORES-RD
-          </span>
-        </header>
-
         <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div style={{ backgroundColor: '#FFFFFF', padding: '40px 32px', borderRadius: '24px', border: '1px solid #E2E8F0', boxShadow: '0 10px 30px rgba(0,0,0,0.08)', textAlign: 'center', maxWidth: '460px', width: '100%' }}>
             <div style={{ fontSize: '40px', marginBottom: '16px' }}>🔒</div>

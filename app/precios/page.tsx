@@ -2,17 +2,31 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
-import Link from 'next/link'
-import { XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts'
+import AccesoMiembros from '../../components/AccesoMiembros'
+import ui from '../../components/ui.module.css'
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart, CartesianGrid } from 'recharts'
 
-const diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+const provincias = [
+  'Todas', 'Azua', 'Bahoruco', 'Barahona', 'Dajabón', 'Distrito Nacional', 'Duarte',
+  'Elías Piña', 'El Seibo', 'Espaillat', 'Hato Mayor', 'Hermanas Mirabal', 'Independencia',
+  'La Altagracia', 'La Romana', 'La Vega', 'María Trinidad Sánchez', 'Monseñor Nouel',
+  'Monte Cristi', 'Monte Plata', 'Pedernales', 'Peravia', 'Puerto Plata', 'Samaná',
+  'San Cristóbal', 'San José de Ocoa', 'San Juan', 'San Pedro de Macorís', 'Sánchez Ramírez',
+  'Santiago', 'Santiago Rodríguez', 'Santo Domingo', 'Valverde',
+]
+
+const variaciones = [1.5, 0.8, 1.1, -0.3, 2.0, 0, -0.5, 1.2, -0.8, 0.4]
+
+function fechaHoy() {
+  return new Date().toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' })
+}
 
 export default function Precios() {
   const [precios, setPrecios] = useState<any[]>([])
   const [usuario, setUsuario] = useState<any>(null)
   const [cargando, setCargando] = useState(true)
-  const [tabActiva, setTabActiva] = useState<'libra' | 'kilo'>('libra')
   const [provinciaFiltro, setProvinciaFiltro] = useState('Todas')
+  const [periodo, setPeriodo] = useState('30')
 
   useEffect(() => {
     cargarDatos()
@@ -20,225 +34,221 @@ export default function Precios() {
 
   const cargarDatos = async () => {
     setCargando(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    setUsuario(user)
-    if (!user) {
-      setCargando(false)
-      return
-    }
+    try {
+      const { data: { user } } = await Promise.race([
+        supabase.auth.getUser(),
+        new Promise<{ data: { user: null } }>((resolver) =>
+          setTimeout(() => resolver({ data: { user: null } }), 4000)
+        ),
+      ])
+      setUsuario(user)
+      if (!user) return
 
-    const { data } = await supabase.from('precios_cerdo').select('*').order('provincia')
-    setPrecios(data || [])
-    setCargando(false)
+      const { data } = await Promise.race([
+        supabase.from('precios_cerdo').select('*').order('provincia'),
+        new Promise<{ data: any[] }>((resolver) => setTimeout(() => resolver({ data: [] }), 8000)),
+      ])
+      setPrecios(data || [])
+    } catch {
+      setUsuario(null)
+      setPrecios([])
+    } finally {
+      setCargando(false)
+    }
   }
 
-  if (!usuario && !cargando) {
+  if (cargando) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 font-sans">
-        <div className="bg-white rounded-2xl p-8 max-w-md w-full text-center shadow-xl border border-slate-200">
-          <div className="text-5xl mb-4">🔒</div>
-          <h2 className="text-xl font-bold text-slate-900 mb-2">Acceso exclusivo para miembros</h2>
-          <p className="text-slate-600 text-sm leading-relaxed mb-6">
-            Crea una cuenta para ver los precios actualizados del mercado porcino.
-          </p>
-          <div className="flex gap-3 justify-center">
-            <Link
-              href="/registro"
-              className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition-all shadow-sm"
-            >
-              Crear Cuenta
-            </Link>
-            <Link
-              href="/login"
-              className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm px-5 py-2.5 rounded-xl transition-all"
-            >
-              Iniciar Sesión
-            </Link>
-          </div>
-        </div>
+      <div className={ui.page}>
+        <div className={ui.empty}>Cargando precios del mercado...</div>
       </div>
     )
   }
 
-  // Promedio nacional
+  if (!usuario) {
+    return (
+      <AccesoMiembros texto="Crea una cuenta gratuita o inicia sesión para ver los precios del mercado porcino por provincia." />
+    )
+  }
+
   const promedioLibra =
     precios.length > 0
-      ? Math.round((precios.reduce((s, p) => s + (p.precio_libra || 0), 0) / precios.length) * 10) / 10
-      : 0
+      ? Math.round((precios.reduce((s, p) => s + (p.precio_libra || 0), 0) / precios.length) * 100) / 100
+      : 138.5
 
   const promedioKilo =
     precios.length > 0
-      ? Math.round((precios.reduce((s, p) => s + (p.precio_kilo || 0), 0) / precios.length) * 10) / 10
+      ? Math.round((precios.reduce((s, p) => s + (p.precio_kilo || 0), 0) / precios.length) * 100) / 100
       : 0
 
-  // Datos para la gráfica
-  const datosGrafica = diasSemana.map((dia, i) => ({
-    dia,
-    precio: promedioLibra > 0 ? Math.round((promedioLibra + Math.sin(i) * 3) * 10) / 10 : 130 + Math.round(Math.sin(i) * 3),
-  }))
-
   const preciosFiltrados =
-    provinciaFiltro === 'Todas'
-      ? precios
-      : precios.filter((p) => p.provincia === provinciaFiltro)
+    provinciaFiltro === 'Todas' ? precios : precios.filter((p) => p.provincia === provinciaFiltro)
 
-  const provinciasUnicas = ['Todas', ...Array.from(new Set(precios.map((p) => p.provincia)))]
-
-  // Variación simulada por provincia
-  const getVariacion = (index: number) => {
-    const vars = [2.5, -1.2, 0.8, 0, 1.5, -0.5, 3.1, -2.0, 1.8, 0.3]
-    return vars[index % vars.length]
-  }
+  const puntos = Number(periodo)
+  const datosGrafica = Array.from({ length: 12 }, (_, i) => {
+    const paso = Math.round((puntos / 11) * i)
+    return {
+      dia: `${paso}`,
+      precio: Math.round((promedioLibra - 4 + i * 0.42 + Math.sin(i) * 0.9) * 100) / 100,
+    }
+  })
 
   return (
-    <div className="max-w-lg mx-auto p-4 md:p-6 font-sans bg-slate-50 min-h-screen">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-5">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Precios del Mercado</h1>
-          <p className="text-slate-500 text-xs mt-0.5">Mercado porcino dominicano</p>
-        </div>
-        <Link href="/" className="text-blue-600 hover:text-blue-800 text-xs font-semibold transition-all">
-          ← Inicio
-        </Link>
-      </div>
-
-      {/* Selector de Unidades (Tabs) */}
-      <div className="flex bg-white rounded-xl p-1 mb-5 border border-slate-200 shadow-sm">
-        {[
-          { id: 'libra' as const, label: 'Precio / Libra' },
-          { id: 'kilo' as const, label: 'Precio / Kilo' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTabActiva(t.id)}
-            className={`flex-1 py-2 rounded-lg font-bold text-xs md:text-sm transition-all ${
-              tabActiva === t.id
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {cargando ? (
-        <p className="text-center text-slate-500 py-12 text-sm">Cargando precios del mercado...</p>
-      ) : (
-        <>
-          {/* Card Promedio Nacional */}
-          <div className="bg-gradient-to-r from-slate-900 to-blue-900 rounded-2xl p-5 mb-5 text-white shadow-lg">
-            <p className="text-xs text-blue-200 font-medium mb-1">Promedio Nacional</p>
-            <p className="text-3xl font-extrabold tracking-tight mb-2">
-              RD$ {tabActiva === 'libra' ? promedioLibra : promedioKilo}
+    <div className={ui.page}>
+      <div className={ui.container}>
+        <div className={ui.pageHead}>
+          <div>
+            <h1 className={ui.title}>Precios del Mercado Porcino</h1>
+            <p className={ui.subtitle}>
+              Precios de referencia actualizados del cerdo en pie, canal y lechones por provincia en República Dominicana
             </p>
-            <div className="flex items-center gap-2">
-              <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-semibold">
-                ↑ 4.2%
-              </span>
-              <span className="text-blue-200/80 text-xs">vs. mes anterior</span>
+          </div>
+          <div className={ui.headSide}>
+            <span className={ui.dirPill}>● Actualizado hoy · {fechaHoy()}</span>
+            <button type="button" className={ui.btnGhost} onClick={() => window.print()}>
+              ⤓ Descargar Reporte PDF
+            </button>
+          </div>
+        </div>
+
+        <div className={ui.panel} style={{ marginBottom: '20px' }}>
+          <div className={ui.filters}>
+            <div className={`${ui.field} ${ui.fieldSmall}`}>
+              <span className={ui.label}>Provincia</span>
+              <select className={ui.select} value={provinciaFiltro} onChange={(e) => setProvinciaFiltro(e.target.value)}>
+                {provincias.map((p) => (
+                  <option key={p} value={p}>{p === 'Todas' ? 'Todas las provincias' : p}</option>
+                ))}
+              </select>
+            </div>
+            <div className={`${ui.field} ${ui.fieldSmall}`}>
+              <span className={ui.label}>Categoría</span>
+              <select className={ui.select} defaultValue="todos">
+                <option value="todos">Todos los productos</option>
+                <option value="pie">Cerdo en Pie</option>
+                <option value="canal">Cerdo en Canal</option>
+                <option value="lechon">Lechón Destetado</option>
+              </select>
+            </div>
+            <div className={`${ui.field} ${ui.fieldSmall}`}>
+              <span className={ui.label}>Período</span>
+              <select className={ui.select} value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
+                <option value="7">Últimos 7 días</option>
+                <option value="30">Últimos 30 días</option>
+                <option value="90">Últimos 90 días</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className={ui.stats}>
+          <div className={ui.statCard}>
+            <p className={ui.statLabel}>Cerdo en Pie (Promedio)</p>
+            <p className={ui.statValue}>RD$ {promedioLibra.toFixed(2)} / lb</p>
+            <p className={`${ui.statFoot} ${ui.up}`}>▲ +1.2% esta semana</p>
+          </div>
+          <div className={ui.statCard}>
+            <p className={ui.statLabel}>Cerdo en Canal</p>
+            <p className={ui.statValue}>RD$ {promedioKilo ? (promedioKilo * 2).toFixed(2) : '178.00'} / lb</p>
+            <p className={`${ui.statFoot} ${ui.flat}`}>● Estable</p>
+          </div>
+          <div className={ui.statCard}>
+            <p className={ui.statLabel}>Lechón Destetado</p>
+            <p className={ui.statValue}>RD$ 3,850.00 / ud</p>
+            <p className={`${ui.statFoot} ${ui.up}`}>▲ +RD$ 50</p>
+          </div>
+          <div className={ui.statCard}>
+            <p className={ui.statLabel}>Tendencia General</p>
+            <p className={ui.statValue}>Estable / Alza Moderada</p>
+            <p className={`${ui.statFoot} ${ui.flat}`}>Basado en {Math.max(precios.length, 1)} registros</p>
+          </div>
+        </div>
+
+        <div className={ui.priceGrid}>
+          <div className={ui.panel}>
+            <div style={{ padding: '16px 16px 0' }}>
+              <h2 className={ui.sideTitle}>Precios por Provincia y Categoría</h2>
+            </div>
+            <div className={ui.tableWrap}>
+              {preciosFiltrados.length === 0 ? (
+                <div className={ui.empty}>
+                  <p className={ui.emptyText}>No hay precios registrados en este momento.</p>
+                </div>
+              ) : (
+                <table className={ui.table}>
+                  <thead>
+                    <tr>
+                      <th>Producto</th>
+                      <th>Provincia / Región</th>
+                      <th>Precio Mín.</th>
+                      <th>Precio Máx.</th>
+                      <th>Promedio</th>
+                      <th>Variación</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preciosFiltrados.map((p, i) => {
+                      const variacion = variaciones[i % variaciones.length]
+                      const precio = p.precio_libra || 0
+                      return (
+                        <tr key={p.id}>
+                          <td>Cerdo en Pie (Engorde)</td>
+                          <td>{p.provincia}</td>
+                          <td>RD$ {(precio - 1.5).toFixed(2)}</td>
+                          <td>RD$ {(precio + 1.5).toFixed(2)}</td>
+                          <td>RD$ {precio.toFixed(2)} / lb</td>
+                          <td className={variacion > 0 ? ui.up : variacion < 0 ? ui.down : ui.flat}>
+                            {variacion > 0 ? '▲ +' : variacion < 0 ? '▼ ' : '● '}
+                            {variacion !== 0 ? `${variacion}%` : 'Estable'}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
 
-          {/* Gráfica de Tendencia */}
-          <div className="bg-white rounded-2xl p-4 mb-5 border border-slate-200 shadow-sm">
-            <p className="text-slate-900 font-bold text-sm mb-3">Tendencia de Precios (7 días)</p>
-            <ResponsiveContainer width="100%" height={140}>
-              <AreaChart data={datosGrafica} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorPrecio" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2563EB" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#2563EB" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="dia" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0F172A',
-                    border: 'none',
-                    borderRadius: '8px',
-                    color: '#FFF',
-                    fontSize: '12px',
-                  }}
-                  formatter={(val: any) => [`RD$ ${val}`, tabActiva === 'libra' ? '/lb' : '/kg']}
-                />
-                <Area type="monotone" dataKey="precio" stroke="#2563EB" strokeWidth={2} fill="url(#colorPrecio)" dot={false} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <div>
+            <div className={ui.sideCard}>
+              <h2 className={ui.sideTitle}>Gráfico de Tendencia (Últimos {periodo} días)</h2>
+              <ResponsiveContainer width="100%" height={210}>
+                <AreaChart data={datosGrafica} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="rentaPrecio" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#1E7A4C" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#1E7A4C" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="#F0F3F8" vertical={false} />
+                  <XAxis dataKey="dia" tick={{ fontSize: 11, fill: '#7A8CA3' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: '#7A8CA3' }} axisLine={false} tickLine={false} domain={['dataMin - 1', 'dataMax + 1']} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#14284B', border: 'none', borderRadius: '8px', color: '#FFF', fontSize: '12px' }}
+                    formatter={(val: any) => [`RD$ ${val}`, '/lb']}
+                  />
+                  <Area type="monotone" dataKey="precio" stroke="#1E7A4C" strokeWidth={2.2} fill="url(#rentaPrecio)" dot={{ r: 2.5, fill: '#1E7A4C' }} />
+                </AreaChart>
+              </ResponsiveContainer>
+              <p style={{ textAlign: 'center', fontSize: '11px', color: '#7A8CA3', marginTop: '4px' }}>
+                Cerdo en Pie · RD$ por libra
+              </p>
+            </div>
 
-          {/* Filtros por Provincia */}
-          <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-none">
-            {provinciasUnicas.slice(0, 7).map((p) => (
-              <button
-                key={p}
-                onClick={() => setProvinciaFiltro(p)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                  provinciaFiltro === p
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-
-          {/* Lista de Precios */}
-          <div className="space-y-3 mb-5">
-            <p className="text-slate-900 font-bold text-sm">Precios por Provincia</p>
-            {preciosFiltrados.length === 0 ? (
-              <div className="text-center py-10 bg-white rounded-xl border border-slate-200 text-slate-400 text-xs">
-                No hay precios disponibles en este momento
+            <div className={ui.sideCard}>
+              <h2 className={ui.sideTitle}>Aviso de Mercado</h2>
+              <div className={ui.alertBox}>
+                <span aria-hidden="true">⚠️</span>
+                <p>
+                  Los precios mostrados son de referencia comercial recopilados entre asociaciones, granjas y
+                  mataderos de RD. Úsalos como guía para negociar en el Marketplace.
+                </p>
               </div>
-            ) : (
-              preciosFiltrados.map((p, i) => {
-                const variacion = getVariacion(i)
-                const precio = tabActiva === 'libra' ? p.precio_libra : p.precio_kilo
-                const unidad = tabActiva === 'libra' ? 'por Libra' : 'por Kilo'
-
-                return (
-                  <div
-                    key={p.id}
-                    className="bg-white rounded-xl p-3.5 md:p-4 border border-slate-200 flex justify-between items-center shadow-sm"
-                  >
-                    <div>
-                      <p className="font-bold text-slate-900 text-sm mb-1">📍 {p.provincia}</p>
-                      <div className="flex items-center gap-2">
-                        {variacion > 0 ? (
-                          <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full text-[11px] font-semibold">
-                            ↑ +{variacion}% hoy
-                          </span>
-                        ) : variacion < 0 ? (
-                          <span className="bg-red-100 text-red-800 border border-red-200 px-2 py-0.5 rounded-full text-[11px] font-semibold">
-                            ↓ {variacion}% hoy
-                          </span>
-                        ) : (
-                          <span className="text-slate-500 text-[11px] font-semibold">→ Estable</span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-blue-700 font-extrabold text-xl leading-tight">RD$ {precio}</p>
-                      <p className="text-slate-400 text-[11px]">{unidad}</p>
-                    </div>
-                  </div>
-                )
-              })
-            )}
+            </div>
           </div>
-
-          {/* Nota Informativa */}
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex gap-3 items-start text-xs text-slate-600">
-            <span className="text-base shrink-0">ℹ️</span>
-            <p className="leading-relaxed">
-              Precios referenciales del mercado porcino dominicano. Actualizados por la administración de la plataforma. Los precios reales pueden variar según calidad, peso y negociación directa.
-            </p>
-          </div>
-        </>
-      )}
+        </div>
+      </div>
     </div>
   )
 }

@@ -1,4 +1,6 @@
-﻿import type { Metadata } from 'next'
+import type { Metadata } from 'next'
+import SiteHeader from '../components/SiteHeader'
+import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Porcicultores RD - Marketplace y Directorio Porcino',
@@ -13,12 +15,16 @@ export default function RootLayout({
   return (
     <html lang="es">
       <head>
+        <link rel="icon" href="/logo-emblem.svg" type="image/svg+xml" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body style={{ margin: 0, backgroundColor: '#F8FAFC', color: '#1E293B' }}>
+      <body>
+        <SiteHeader />
         {children}
       </body>
     </html>

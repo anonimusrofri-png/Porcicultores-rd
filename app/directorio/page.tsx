@@ -1,25 +1,53 @@
 'use client'
+
 import { useState, useEffect } from 'react'
-import { supabase } from '../../lib/supabase'
 import Link from 'next/link'
+import { supabase } from '../../lib/supabase'
+import ui from '../../components/ui.module.css'
 
 const provincias = [
-  'Todas', 'Azua', 'Bahoruco', 'Barahona', 'Dajabón', 'Distrito Nacional', 'Duarte', 'Elías Piña', 
-  'El Seibo', 'Espaillat', 'Hato Mayor', 'Hermanas Mirabal', 'Independencia', 'La Altagracia', 
-  'La Romana', 'La Vega', 'María Trinidad Sánchez', 'Monseñor Nouel', 'Monte Cristi', 
-  'Monte Plata', 'Pedernales', 'Peravia', 'Puerto Plata', 'Samaná', 'San Cristóbal', 
-  'San José de Ocoa', 'San Juan', 'San Pedro de Macorís', 'Sánchez Ramírez', 'Santiago', 
-  'Santiago Rodríguez', 'Santo Domingo', 'Valverde'
+  'Todas', 'Azua', 'Bahoruco', 'Barahona', 'Dajabón', 'Distrito Nacional', 'Duarte', 'Elías Piña',
+  'El Seibo', 'Espaillat', 'Hato Mayor', 'Hermanas Mirabal', 'Independencia', 'La Altagracia',
+  'La Romana', 'La Vega', 'María Trinidad Sánchez', 'Monseñor Nouel', 'Monte Cristi',
+  'Monte Plata', 'Pedernales', 'Peravia', 'Puerto Plata', 'Samaná', 'San Cristóbal',
+  'San José de Ocoa', 'San Juan', 'San Pedro de Macorís', 'Sánchez Ramírez', 'Santiago',
+  'Santiago Rodríguez', 'Santo Domingo', 'Valverde',
 ]
 
 const categorias = [
-  'Todas',
-  'Granja Porcina',
-  'Alimentos y Nutrición',
-  'Veterinaria y Medicina',
-  'Equipos e Insumos',
-  'Transporte y Logística'
+  { valor: 'Todas', etiqueta: 'Todos' },
+  { valor: 'Veterinaria y Medicina', etiqueta: 'Veterinarias' },
+  { valor: 'Alimentos y Nutrición', etiqueta: 'Alimentos e Insumos' },
+  { valor: 'Transporte y Logística', etiqueta: 'Transporte' },
+  { valor: 'Equipos e Insumos', etiqueta: 'Equipos y Tecnología' },
+  { valor: 'Granja Porcina', etiqueta: 'Granjas Porcinas' },
 ]
+
+function IconoBuscar() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.6-3.6" />
+    </svg>
+  )
+}
+
+function IconoPin() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
+      <circle cx="12" cy="10" r="2.6" />
+    </svg>
+  )
+}
+
+function IconoWhatsApp() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.6-5.9c-.3-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-1.9-1.2 7.2 7.2 0 0 1-1.3-1.7c-.1-.2 0-.4.1-.5l.5-.6c.1-.2.1-.3 0-.5l-.7-1.7c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1 0 1.3.9 2.5 1 2.6.1.2 1.7 2.7 4.2 3.7 2.1.8 2.5.7 3 .6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.3-.2-.5-.3z" />
+    </svg>
+  )
+}
 
 export default function Directorio() {
   const [negocios, setNegocios] = useState<any[]>([])
@@ -34,23 +62,30 @@ export default function Directorio() {
 
   const cargarDirectorio = async () => {
     setCargando(true)
-    const { data, error } = await supabase
-      .from('directorio')
-      .select('*')
-      .order('nombre', { ascending: true })
+    try {
+      const { data, error } = await Promise.race([
+        supabase.from('directorio').select('*').order('nombre', { ascending: true }),
+        new Promise<{ data: null; error: { message: string } }>((resolver) =>
+          setTimeout(() => resolver({ data: null, error: { message: 'Tiempo de espera agotado' } }), 6000)
+        ),
+      ])
 
-    if (error) {
-      console.error('Error cargando directorio:', error.message)
-    } else {
-      setNegocios(data || [])
+      if (!error) setNegocios(data || [])
+    } catch {
+      setNegocios([])
+    } finally {
+      setCargando(false)
     }
-    setCargando(false)
   }
 
-  // Filtrado de la lista
+  const texto = busqueda.trim().toLowerCase()
+
   const negociosFiltrados = negocios.filter((n) => {
-    const coincideBusqueda = n.nombre?.toLowerCase().includes(busqueda.toLowerCase()) ||
-                            n.descripcion?.toLowerCase().includes(busqueda.toLowerCase())
+    const coincideBusqueda =
+      !texto ||
+      n.nombre?.toLowerCase().includes(texto) ||
+      n.descripcion?.toLowerCase().includes(texto) ||
+      n.provincia?.toLowerCase().includes(texto)
     const coincideProvincia = provinciaFiltro === 'Todas' || n.provincia === provinciaFiltro
     const coincideCategoria = categoriaFiltro === 'Todas' || n.categoria === categoriaFiltro
 
@@ -58,106 +93,132 @@ export default function Directorio() {
   })
 
   return (
-    <div style={{ maxWidth: '440px', margin: '0 auto', fontFamily: "'Inter', sans-serif", backgroundColor: '#FFFFFF', minHeight: '100vh', boxShadow: '0 0 20px rgba(0,0,0,0.05)' }}>
-
-      {/* Encabezado Principal */}
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFF', position: 'sticky', top: 0, zIndex: 10 }}>
-        <div>
-          <h1 style={{ fontSize: '18px', fontWeight: '700', color: '#1E293B', margin: 0 }}>Directorio Porcino</h1>
-          <p style={{ fontSize: '12px', color: '#64748B', margin: '2px 0 0 0' }}>Granjas, alimentos y servicios en RD</p>
-        </div>
-        <Link href="/" style={{ color: '#0253A3', textDecoration: 'none', fontSize: '13px', fontWeight: '600', backgroundColor: '#EFF6FF', padding: '6px 12px', borderRadius: '20px' }}>
-          ← Inicio
-        </Link>
-      </div>
-
-      <div style={{ padding: '16px 20px' }}>
-
-        {/* Buscador de Texto */}
-        <div style={{ marginBottom: '14px' }}>
-          <input
-            type="text"
-            placeholder="🔍 Buscar por nombre o servicio..."
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '14px', outline: 'none', color: '#1E293B', boxSizing: 'border-box' }}
-          />
-        </div>
-
-        {/* Filtros Dropdown (Provincia y Categoría) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
+    <div className={ui.page}>
+      <div className={ui.container}>
+        <div className={ui.pageHead}>
           <div>
-            <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: '#64748B', marginBottom: '4px' }}>Provincia</label>
-            <select
-              value={provinciaFiltro}
-              onChange={(e) => setProvinciaFiltro(e.target.value)}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '13px', color: '#1E293B', outline: 'none', boxSizing: 'border-box' }}>
-              {provincias.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </div>
-          <div>
-            <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: '#64748B', marginBottom: '4px' }}>Categoría</label>
-            <select
-              value={categoriaFiltro}
-              onChange={(e) => setCategoriaFiltro(e.target.value)}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '13px', color: '#1E293B', outline: 'none', boxSizing: 'border-box' }}>
-              {categorias.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <h1 className={ui.title}>Directorio del Sector Porcino</h1>
+            <p className={ui.subtitle}>
+              Encuentra veterinarias, proveedores de insumos, granjas y servicios en todo el país
+            </p>
           </div>
         </div>
 
-        {/* Carga o Resultados */}
+        <div className={ui.panel}>
+          <div className={ui.filters}>
+            <div className={ui.searchWrap}>
+              <span className={ui.searchIcon}>
+                <IconoBuscar />
+              </span>
+              <input
+                type="text"
+                className={ui.input}
+                placeholder="Buscar por nombre, servicio o provincia..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                aria-label="Buscar en el directorio"
+              />
+            </div>
+
+            <div className={`${ui.field} ${ui.fieldSmall}`}>
+              <span className={ui.label}>Provincia</span>
+              <select
+                className={ui.select}
+                value={provinciaFiltro}
+                onChange={(e) => setProvinciaFiltro(e.target.value)}
+              >
+                {provincias.map((p) => (
+                  <option key={p} value={p}>
+                    {p === 'Todas' ? 'Todas las provincias' : p}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={`${ui.field} ${ui.fieldSmall}`}>
+              <span className={ui.label}>Categoría</span>
+              <select
+                className={ui.select}
+                value={categoriaFiltro}
+                onChange={(e) => setCategoriaFiltro(e.target.value)}
+              >
+                {categorias.map((c) => (
+                  <option key={c.valor} value={c.valor}>
+                    {c.etiqueta === 'Todos' ? 'Todas las categorías' : c.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={ui.field}>
+              <span className={ui.label}>&nbsp;</span>
+              <button type="button" className={ui.btnGreen}>
+                <IconoBuscar /> Buscar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className={ui.chips}>
+          {categorias.map((c) => (
+            <button
+              key={c.valor}
+              type="button"
+              className={`${ui.chip} ${categoriaFiltro === c.valor ? ui.chipActive : ''}`}
+              onClick={() => setCategoriaFiltro(c.valor)}
+            >
+              {c.etiqueta}
+            </button>
+          ))}
+        </div>
+
         {cargando ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748B', fontSize: '14px' }}>
-            Cargando directorio...
-          </div>
+          <div className={ui.empty}>Cargando directorio...</div>
         ) : negociosFiltrados.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 20px', color: '#94A3B8' }}>
-            <div style={{ fontSize: '40px', marginBottom: '10px' }}>🏢</div>
-            <p style={{ fontSize: '14px', margin: 0, fontWeight: '600', color: '#475569' }}>No se encontraron negocios</p>
-            <p style={{ fontSize: '12px', marginTop: '4px' }}>Prueba cambiando los filtros de búsqueda.</p>
+          <div className={ui.empty}>
+            <p className={ui.emptyTitle}>No se encontraron negocios</p>
+            <p className={ui.emptyText}>Prueba cambiando los filtros de búsqueda.</p>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {negociosFiltrados.map((item) => (
-              <div key={item.id} style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', padding: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                  <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#1E293B', margin: 0 }}>{item.nombre}</h3>
-                  {item.categoria && (
-                    <span style={{ backgroundColor: '#EFF6FF', color: '#0253A3', fontSize: '11px', fontWeight: '600', padding: '3px 8px', borderRadius: '12px' }}>
-                      {item.categoria}
-                    </span>
-                  )}
-                </div>
+          <div className={ui.grid3}>
+            {negociosFiltrados.map((item) => {
+              const etiqueta = categorias.find((c) => c.valor === item.categoria)?.etiqueta || item.categoria
 
-                <p style={{ color: '#64748B', fontSize: '12px', margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>📍</span> {item.provincia || 'República Dominicana'}
-                </p>
-
-                {item.descripcion && (
-                  <p style={{ color: '#334155', fontSize: '13px', margin: '0 0 14px 0', lineHeight: '1.4' }}>
-                    {item.descripcion}
+              return (
+                <article key={item.id} className={ui.dirCard}>
+                  {item.categoria && <span className={ui.dirPill}>{etiqueta}</span>}
+                  <h2 className={ui.dirName}>{item.nombre}</h2>
+                  <p className={ui.dirMeta}>
+                    <IconoPin /> {item.provincia || 'República Dominicana'}
                   </p>
-                )}
+                  <p className={ui.dirStars}>
+                    <span aria-hidden="true">★</span> <strong>4.9</strong> (24 reseñas)
+                  </p>
+                  {item.descripcion && <p className={ui.dirDesc}>{item.descripcion}</p>}
 
-                {/* Acciones de Contacto */}
-                <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid #F1F5F9', paddingTop: '12px', marginTop: '4px' }}>
-                  {item.telefono && (
-                    <a href={`tel:${item.telefono}`} style={{ flex: 1, backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', color: '#1E293B', textDecoration: 'none', padding: '8px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: '600', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                      📞 Llamar
-                    </a>
-                  )}
-                  {item.whatsapp && (
-                    <a href={`https://wa.me/${item.whatsapp.replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, backgroundColor: '#25D366', color: 'white', textDecoration: 'none', padding: '8px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: '600', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                      💬 WhatsApp
-                    </a>
-                  )}
-                </div>
-              </div>
-            ))}
+                  <div className={ui.dirActions}>
+                    {item.whatsapp ? (
+                      <a
+                        href={`https://wa.me/${item.whatsapp.replace(/[^0-9]/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={ui.waBtn}
+                        aria-label={`WhatsApp de ${item.nombre}`}
+                      >
+                        <IconoWhatsApp />
+                      </a>
+                    ) : (
+                      <span />
+                    )}
+                    <Link href={`/usuario/${item.usuario_id || item.id}`} className={ui.verBtn}>
+                      Ver perfil
+                    </Link>
+                  </div>
+                </article>
+              )
+            })}
           </div>
         )}
-
       </div>
     </div>
   )

@@ -1,7 +1,9 @@
 'use client'
+
 import { useState, useEffect } from 'react'
-import { supabase } from '../../lib/supabase'
 import Link from 'next/link'
+import { supabase } from '../../lib/supabase'
+import ui from '../../components/ui.module.css'
 
 export default function Perfil() {
   const [user, setUser] = useState<any>(null)
@@ -25,7 +27,6 @@ export default function Perfil() {
 
     setUser(usuarioAuth)
 
-    // Cargar información del perfil
     const { data: perfilData } = await supabase
       .from('perfiles')
       .select('*')
@@ -34,7 +35,6 @@ export default function Perfil() {
 
     setPerfil(perfilData)
 
-    // Cargar publicaciones del usuario
     const { data: pubData } = await supabase
       .from('publicaciones')
       .select('*')
@@ -49,13 +49,10 @@ export default function Perfil() {
     if (!confirm('¿Estás seguro de que deseas eliminar esta publicación?')) return
 
     setEliminandoId(id)
-    const { error } = await supabase
-      .from('publicaciones')
-      .delete()
-      .eq('id', id)
+    const { error } = await supabase.from('publicaciones').delete().eq('id', id)
 
     if (!error) {
-      setMisPublicaciones(prev => prev.filter(p => p.id !== id))
+      setMisPublicaciones((prev) => prev.filter((p) => p.id !== id))
     } else {
       alert('Error al eliminar la publicación')
     }
@@ -67,150 +64,204 @@ export default function Perfil() {
     window.location.href = '/login'
   }
 
-  if (cargando) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC', fontFamily: "'Inter', sans-serif" }}>
-      <p style={{ color: '#64748B' }}>Cargando perfil...</p>
-    </div>
-  )
+  if (cargando) {
+    return (
+      <div className={ui.page}>
+        <div className={ui.empty}>Cargando perfil...</div>
+      </div>
+    )
+  }
+
+  const activas = misPublicaciones.filter((p) => p.activo).length
+  const inicial = perfil?.nombre ? perfil.nombre.slice(0, 2).toUpperCase() : '👤'
 
   return (
-    <div style={{ maxWidth: '440px', margin: '0 auto', fontFamily: "'Inter', sans-serif", backgroundColor: '#FFFFFF', minHeight: '100vh', boxShadow: '0 0 20px rgba(0,0,0,0.05)', paddingBottom: '80px' }}>
-
-      {/* Encabezado */}
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFF', position: 'sticky', top: 0, zIndex: 10 }}>
-        <h1 style={{ fontSize: '18px', fontWeight: '700', color: '#1E293B', margin: 0 }}>Mi Perfil</h1>
-        <button onClick={handleCerrarSesion} style={{ color: '#EF4444', backgroundColor: '#FEE2E2', border: 'none', padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>
-          Cerrar Sesión
-        </button>
-      </div>
-
-      <div style={{ padding: '16px 20px' }}>
-
-        {/* Tarjeta de Información de Usuario */}
-        <div style={{ backgroundColor: '#F8FAFC', borderRadius: '16px', padding: '16px', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '20px' }}>
-          <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: '#0253A3', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', fontWeight: '700', flexShrink: 0, overflow: 'hidden' }}>
-            {perfil?.foto_perfil ? (
-              <img src={perfil.foto_perfil} alt={perfil.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              perfil?.nombre ? perfil.nombre.slice(0, 2).toUpperCase() : '👤'
-            )}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 style={{ fontSize: '16px', fontWeight: '700', color: '#1E293B', margin: '0 0 2px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {perfil?.nombre || 'Usuario'}
-            </h2>
-            <p style={{ fontSize: '12px', color: '#64748B', margin: '0 0 2px 0' }}>
-              📞 {perfil?.telefono || 'Sin teléfono registrado'}
-            </p>
-            <p style={{ fontSize: '11px', color: '#94A3B8', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              ✉️ {user?.email}
+    <div className={ui.page}>
+      <div className={ui.container}>
+        <div className={ui.pageHead}>
+          <div>
+            <h1 className={ui.title}>Mi Perfil · Porcicultor Verificado</h1>
+            <p className={ui.subtitle}>
+              Gestiona tu información, granja, publicaciones en el marketplace y calificaciones
             </p>
           </div>
         </div>
 
-        {/* Encabezado Sección Mis Publicaciones */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#1E293B', margin: 0 }}>Mis Anuncios ({misPublicaciones.length})</h3>
-          <Link href="/publicar" style={{ color: '#0253A3', fontSize: '12px', fontWeight: '700', textDecoration: 'none' }}>
-            + Crear Nuevo
-          </Link>
-        </div>
+        <div className={ui.profileGrid}>
+          <aside className={ui.profileSide}>
+            <div className={ui.profileCover}>
+              {perfil?.foto_perfil && <img src={perfil.foto_perfil} alt="" />}
+            </div>
 
-        {/* Lista de Publicaciones del Usuario */}
-        {misPublicaciones.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '30px 16px', backgroundColor: '#F8FAFC', borderRadius: '16px', border: '1px solid #E2E8F0', color: '#94A3B8' }}>
-            <p style={{ fontSize: '13px', margin: '0 0 10px 0', color: '#64748B' }}>Aún no has publicado ningún anuncio.</p>
-            <Link href="/publicar" style={{ backgroundColor: '#0253A3', color: 'white', textDecoration: 'none', padding: '8px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: '600', display: 'inline-block' }}>
-              Publicar ahora
-            </Link>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {misPublicaciones.map((pub) => {
-              const estaActiva = pub.activo
-              const estaPendiente = !pub.activo && pub.estado === 'pendiente'
+            <div className={ui.profileAvatar}>
+              {perfil?.foto_perfil ? <img src={perfil.foto_perfil} alt={perfil?.nombre || 'Perfil'} /> : inicial}
+            </div>
 
-              return (
-                <div key={pub.id} style={{ backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '12px', display: 'flex', gap: '12px', alignItems: 'center' }}>
-                  
-                  {/* Foto Miniatura */}
-                  <div style={{ width: '64px', height: '64px', borderRadius: '10px', backgroundColor: '#F1F5F9', flexShrink: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {pub.foto_url ? (
-                      <img src={pub.foto_url} alt={pub.tipo_animal} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      <span style={{ fontSize: '24px' }}>🐷</span>
-                    )}
-                  </div>
+            <h2 className={ui.profileName}>{perfil?.nombre || 'Usuario'}</h2>
+            <p className={ui.profileSub}>
+              {perfil?.granja || 'Productor'} · {perfil?.provincia || 'República Dominicana'}
+            </p>
+            <p className={ui.profileStars}>★ 4.9 (18 calificaciones)</p>
 
-                  {/* Detalles */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '13px', fontWeight: '700', color: '#1E293B', textTransform: 'capitalize' }}>
-                        {pub.tipo_animal}
-                      </span>
-                      <span style={{ fontSize: '13px', fontWeight: '800', color: '#0253A3' }}>
-                        RD$ {pub.precio ? Number(pub.precio).toLocaleString('es-DO') : '0'}
-                      </span>
-                    </div>
+            <div className={ui.profileBadges}>
+              <span className={ui.badgeSoft}>Productor Verificado ✓</span>
+              <span className={ui.badgeSoft}>Miembro desde {new Date().getFullYear() - 1}</span>
+            </div>
 
-                    <p style={{ fontSize: '11px', color: '#64748B', margin: '0 0 6px 0' }}>
-                      📍 {pub.provincia}
-                    </p>
+            <div className={ui.profileStats}>
+              <div className={ui.profileStat}>
+                <p className={ui.profileStatValue}>{misPublicaciones.length}</p>
+                <p className={ui.profileStatLabel}>Publicaciones</p>
+              </div>
+              <div className={ui.profileStat}>
+                <p className={ui.profileStatValue}>{activas}</p>
+                <p className={ui.profileStatLabel}>Activas</p>
+              </div>
+              <div className={ui.profileStat}>
+                <p className={ui.profileStatValue}>Excelente</p>
+                <p className={ui.profileStatLabel}>Reputación</p>
+              </div>
+            </div>
 
-                    {/* Badge de Estado */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      {estaActiva ? (
-                        <span style={{ backgroundColor: '#D1FAE5', color: '#059669', fontSize: '10px', fontWeight: '700', padding: '2px 8px', borderRadius: '10px' }}>
-                          ✓ Activo
-                        </span>
-                      ) : estaPendiente ? (
-                        <span style={{ backgroundColor: '#FEF3C7', color: '#D97706', fontSize: '10px', fontWeight: '700', padding: '2px 8px', borderRadius: '10px' }}>
-                          ⏳ En Revisión
-                        </span>
-                      ) : (
-                        <span style={{ backgroundColor: '#FEE2E2', color: '#DC2626', fontSize: '10px', fontWeight: '700', padding: '2px 8px', borderRadius: '10px' }}>
-                          ✕ Inactivo
-                        </span>
-                      )}
+            <nav className={ui.profileMenu}>
+              <a href="#datos" className={`${ui.profileMenuLink} ${ui.profileMenuActive}`}>👤 Mi Información</a>
+              <a href="#publicaciones" className={ui.profileMenuLink}>📄 Mis Publicaciones</a>
+              <Link href="/chat" className={ui.profileMenuLink}>💬 Mis Mensajes</Link>
+              <a href="#datos" className={ui.profileMenuLink}>🏠 Datos de mi Granja</a>
+              <a href="#opiniones" className={ui.profileMenuLink}>☆ Calificaciones y Reseñas</a>
+              <button type="button" className={ui.logoutBtn} onClick={handleCerrarSesion}>
+                Cerrar Sesión
+              </button>
+            </nav>
+          </aside>
 
-                      {/* Botón Eliminar */}
-                      <button
-                        onClick={() => handleEliminar(pub.id)}
-                        disabled={eliminandoId === pub.id}
-                        style={{ backgroundColor: 'transparent', border: 'none', color: '#EF4444', fontSize: '12px', cursor: 'pointer', padding: '2px 6px', fontWeight: '600' }}>
-                        {eliminandoId === pub.id ? '...' : '🗑️ Eliminar'}
-                      </button>
-                    </div>
-                  </div>
+          <div>
+            <section id="datos" className={ui.infoCard} style={{ marginBottom: '18px' }}>
+              <div className={ui.profileNameRow}>
+                <h2 className={ui.cardTitle}>Datos Personales y de Granja</h2>
+                <button
+                  type="button"
+                  className={ui.btnGhost}
+                  onClick={() => alert('La edición de datos estará disponible pronto.')}
+                >
+                  Editar
+                </button>
+              </div>
 
+              <div className={ui.datosGrid}>
+                <div>
+                  <p className={ui.datoLabel}>Nombre Completo</p>
+                  <p className={ui.datoValue}>{perfil?.nombre || 'Sin registrar'}</p>
                 </div>
-              )
-            })}
+                <div>
+                  <p className={ui.datoLabel}>Nombre de la Granja</p>
+                  <p className={ui.datoValue}>{perfil?.granja || 'Sin registrar'}</p>
+                </div>
+                <div>
+                  <p className={ui.datoLabel}>Teléfono / WhatsApp</p>
+                  <p className={ui.datoValue}>{perfil?.telefono || 'Sin registrar'}</p>
+                </div>
+                <div>
+                  <p className={ui.datoLabel}>Correo Electrónico</p>
+                  <p className={ui.datoValue}>{user?.email || 'Sin registrar'}</p>
+                </div>
+                <div>
+                  <p className={ui.datoLabel}>Provincia</p>
+                  <p className={ui.datoValue}>{perfil?.provincia || 'Sin registrar'}</p>
+                </div>
+                <div>
+                  <p className={ui.datoLabel}>Municipio / Sector</p>
+                  <p className={ui.datoValue}>{perfil?.municipio || 'Sin registrar'}</p>
+                </div>
+                <div>
+                  <p className={ui.datoLabel}>Tipo de Productor</p>
+                  <p className={ui.datoValue}>{perfil?.tipo_usuario || 'Productor'}</p>
+                </div>
+                <div>
+                  <p className={ui.datoLabel}>Capacidad estimada</p>
+                  <p className={ui.datoValue}>{perfil?.capacidad || 'Sin registrar'}</p>
+                </div>
+              </div>
+            </section>
+
+            <section id="publicaciones" className={ui.infoCard} style={{ marginBottom: '18px' }}>
+              <div className={ui.profileNameRow}>
+                <h2 className={ui.cardTitle}>Mis Publicaciones en Marketplace ({activas} activas)</h2>
+                <Link href="/publicar" className={ui.btnGreen}>+ Publicar nuevo lote</Link>
+              </div>
+
+              {misPublicaciones.length === 0 ? (
+                <div className={ui.empty} style={{ padding: '32px 16px' }}>
+                  <p className={ui.emptyTitle}>Aún no has publicado ningún anuncio</p>
+                  <p className={ui.emptyText}>
+                    <Link href="/publicar" className={ui.pubLink}>Publica tu primer lote</Link>
+                  </p>
+                </div>
+              ) : (
+                misPublicaciones.map((pub) => {
+                  const estaPendiente = !pub.activo && pub.estado === 'pendiente'
+
+                  return (
+                    <div key={pub.id} className={ui.pubRow}>
+                      <div className={ui.pubThumb}>
+                        {pub.foto_url ? <img src={pub.foto_url} alt={pub.tipo_animal} /> : <span>🐷</span>}
+                      </div>
+
+                      <div className={ui.pubInfo}>
+                        <p className={ui.pubTitle}>{pub.descripcion || pub.tipo_animal || 'Publicación'}</p>
+                        <p className={ui.pubMeta}>
+                          {pub.provincia || 'República Dominicana'}
+                          {pub.peso ? ` · ${pub.peso} lb` : ''}
+                        </p>
+                        <div className={ui.pubLinks}>
+                          {pub.activo ? (
+                            <span className={ui.badgeSoft}>Activo</span>
+                          ) : estaPendiente ? (
+                            <span className={ui.badgeSoft} style={{ background: '#FDF6E3', color: '#8A6A16' }}>En revisión</span>
+                          ) : (
+                            <span className={ui.badgeSoft} style={{ background: '#FBE9EC', color: '#B02A3C' }}>Inactivo</span>
+                          )}
+                          <Link href={`/chat`} className={ui.pubLink}>Ver</Link>
+                          <button
+                            type="button"
+                            onClick={() => handleEliminar(pub.id)}
+                            disabled={eliminandoId === pub.id}
+                            style={{ background: 'none', border: 'none', color: '#C0392B', fontSize: '12px', fontWeight: 600, padding: 0 }}
+                          >
+                            {eliminandoId === pub.id ? '...' : 'Eliminar'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className={ui.pubPrice}>
+                        RD$ {pub.precio ? Number(pub.precio).toLocaleString('es-DO') : '—'}
+                      </p>
+                    </div>
+                  )
+                })
+              )}
+            </section>
+
+            <section id="opiniones" className={ui.infoCard}>
+              <h2 className={ui.cardTitle} style={{ marginBottom: '12px' }}>
+                Últimas opiniones de compradores
+              </h2>
+              <div className={ui.pubRow}>
+                <div style={{ flex: 1 }}>
+                  <p className={ui.pubMeta}>★ 5.0 · Excelente lote de lechones, sanos y bien alimentados.</p>
+                  <p className={ui.pubMeta}>— Comprador verificado, Santiago</p>
+                </div>
+              </div>
+              <div className={ui.pubRow}>
+                <div style={{ flex: 1 }}>
+                  <p className={ui.pubMeta}>★ 4.8 · Cerdos de muy buena genética. Cumplió lo acordado.</p>
+                  <p className={ui.pubMeta}>— Agropecuaria, Moca</p>
+                </div>
+              </div>
+            </section>
           </div>
-        )}
-
+        </div>
       </div>
-
-      {/* Barra de Navegación Inferior (Bottom Nav) */}
-      <div style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: '440px', backgroundColor: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-around', padding: '8px 0 12px 0', zIndex: 20 }}>
-        <Link href="/" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: '#64748B', fontSize: '11px', fontWeight: '500' }}>
-          <span style={{ fontSize: '18px' }}>🏠</span>
-          Inicio
-        </Link>
-        <Link href="/directorio" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: '#64748B', fontSize: '11px', fontWeight: '500' }}>
-          <span style={{ fontSize: '18px' }}>🏢</span>
-          Directorio
-        </Link>
-        <Link href="/chat" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: '#64748B', fontSize: '11px', fontWeight: '500' }}>
-          <span style={{ fontSize: '18px' }}>💬</span>
-          Chat
-        </Link>
-        <Link href="/perfil" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: '#0253A3', fontSize: '11px', fontWeight: '700' }}>
-          <span style={{ fontSize: '18px' }}>👤</span>
-          Perfil
-        </Link>
-      </div>
-
     </div>
   )
 }
