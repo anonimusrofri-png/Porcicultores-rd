@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '../../lib/supabase'
+import { CORREO_NOTIFICACIONES } from '../../lib/admins'
 import ui from '../../components/ui.module.css'
 
 const tipos = [
@@ -214,7 +215,7 @@ export default function Reportar() {
               </div>
               <div className={ui.supportBox}>
                 <strong>Soporte y denuncias urgentes:</strong><br />
-                nexobrandsp@gmail.com | WhatsApp: +1 (829) 555-SAFE
+                {CORREO_NOTIFICACIONES} | WhatsApp: +1 (829) 555-SAFE
               </div>
             </div>
           </aside>
