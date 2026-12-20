@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import ui from '../../components/ui.module.css'
+import { supabase } from '../../lib/supabase'
 
 const servicios = [
   {
@@ -136,11 +137,25 @@ export default function Servicios() {
   const [sugerencia, setSugerencia] = useState('')
   const [enviada, setEnviada] = useState(false)
 
-  const enviar = (e: React.FormEvent) => {
+  const enviar = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!sugerencia.trim()) return
-    setEnviada(true)
+    const texto = sugerencia.trim()
+    if (!texto) return
     setSugerencia('')
+    setEnviada(true)
+    try {
+      const { data } = await supabase.auth.getSession()
+      await Promise.race([
+        supabase.from('sugerencias').insert({
+          titulo: 'Sugerencia de servicios',
+          descripcion: texto,
+          correo: data?.session?.user?.email ?? null,
+        }),
+        new Promise((resolver) => setTimeout(resolver, 6000)),
+      ])
+    } catch {
+      // Si falla el envío, la página igual muestra el agradecimiento.
+    }
   }
 
   return (

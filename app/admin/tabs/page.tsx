@@ -71,6 +71,17 @@ export default function AdminTabs() {
       )
       setReportes(reportesDb?.data || [])
 
+      const sugerenciasDb = await conTiempo(
+        supabase
+          .from('sugerencias')
+          .select('*')
+          .eq('estado', 'pendiente')
+          .order('created_at', { ascending: false })
+          .limit(10),
+        { data: [] } as any
+      )
+      setSugerencias(sugerenciasDb?.data || [])
+
       const preciosDb = await conTiempo(
         supabase.from('precios_cerdo').select('*').order('provincia').limit(10),
         { data: [] } as any
@@ -79,6 +90,7 @@ export default function AdminTabs() {
     } catch {
       setUsuarios([])
       setReportes([])
+      setSugerencias([])
       setPrecios([])
     } finally {
       setCargando(false)
@@ -102,6 +114,15 @@ export default function AdminTabs() {
       return
     }
     setReportes((prev) => prev.filter((r) => r.id !== id))
+  }
+
+  const archivarSugerencia = async (id: string) => {
+    const { error } = await supabase.from('sugerencias').update({ estado: 'archivado' }).eq('id', id)
+    if (error) {
+      setAviso('No se pudo archivar la sugerencia. Revisa los permisos de la tabla sugerencias.')
+      return
+    }
+    setSugerencias((prev) => prev.filter((s) => s.id !== id))
   }
 
   const suspenderUsuario = async (id: string) => {
@@ -272,8 +293,14 @@ export default function AdminTabs() {
                       <p className={ui.pubMeta}>{sugerencia.descripcion}</p>
                     </div>
                     <div className={ui.suggestActions}>
-                      <button type="button" className={ui.actionMini}>Responder</button>
-                      <button type="button" className={ui.actionMini}>Archivar</button>
+                      {sugerencia.correo && (
+                        <a className={ui.actionMini} href={`mailto:${sugerencia.correo}`}>
+                          Responder
+                        </a>
+                      )}
+                      <button type="button" className={ui.actionMini} onClick={() => archivarSugerencia(sugerencia.id)}>
+                        Archivar
+                      </button>
                     </div>
                   </div>
                 ))
