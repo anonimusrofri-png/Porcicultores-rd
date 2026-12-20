@@ -214,7 +214,7 @@ export default function Reportar() {
               </div>
               <div className={ui.supportBox}>
                 <strong>Soporte y denuncias urgentes:</strong><br />
-                denuncias@porcicultores.com | WhatsApp: +1 (829) 555-SAFE
+                nexobrandsp@gmail.com | WhatsApp: +1 (829) 555-SAFE
               </div>
             </div>
           </aside>

@@ -1,7 +1,7 @@
 // Correos con acceso al Panel Admin.
 // Agrega aqui los correos de administradores, o usa la variable de entorno
 // NEXT_PUBLIC_ADMIN_EMAILS con correos separados por coma.
-const CORREOS_ADMIN = ['anonimusrofri@gmail.com']
+const CORREOS_ADMIN = ['nexobrandsp@gmail.com']
 
 const correosEntorno = (process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? '')
   .split(',')
