@@ -25,7 +25,7 @@ create policy "sugerencias_select_admin"
 on public.sugerencias for select
 to authenticated
 using (
-  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com')
+  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com', 'anonimusrofri@gmail.com')
 );
 
 drop policy if exists "sugerencias_update_admin" on public.sugerencias;
@@ -33,10 +33,10 @@ create policy "sugerencias_update_admin"
 on public.sugerencias for update
 to authenticated
 using (
-  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com')
+  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com', 'anonimusrofri@gmail.com')
 )
 with check (
-  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com')
+  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com', 'anonimusrofri@gmail.com')
 );
 
 drop policy if exists "sugerencias_delete_admin" on public.sugerencias;
@@ -44,5 +44,5 @@ create policy "sugerencias_delete_admin"
 on public.sugerencias for delete
 to authenticated
 using (
-  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com')
+  lower(auth.jwt() ->> 'email') in ('nexobrandsp@gmail.com', 'anonimusrofri@gmail.com')
 );
