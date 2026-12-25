@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { supabase } from '../../lib/supabase'
+import { esCorreoAdmin } from '../../lib/admins'
 import ui from '../../components/ui.module.css'
 
 const provincias = [
@@ -55,10 +56,26 @@ export default function Directorio() {
   const [busqueda, setBusqueda] = useState('')
   const [provinciaFiltro, setProvinciaFiltro] = useState('Todas')
   const [categoriaFiltro, setCategoriaFiltro] = useState('Todas')
+  const [esAdmin, setEsAdmin] = useState(false)
+  const [aviso, setAviso] = useState('')
 
   useEffect(() => {
     cargarDirectorio()
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setEsAdmin(esCorreoAdmin(data?.session?.user?.email)))
+      .catch(() => setEsAdmin(false))
   }, [])
+
+  const eliminarNegocio = async (id: string, nombre: string) => {
+    if (!confirm(`¿Eliminar "${nombre}" del directorio?`)) return
+    const { error } = await supabase.from('directorio').delete().eq('id', id)
+    if (error) {
+      setAviso('No se pudo eliminar. Revisa los permisos de la tabla directorio.')
+      return
+    }
+    setNegocios((prev) => prev.filter((n) => n.id !== id))
+  }
 
   const cargarDirectorio = async () => {
     setCargando(true)
@@ -172,6 +189,8 @@ export default function Directorio() {
           ))}
         </div>
 
+        {aviso && <div className={ui.supportBox} style={{ marginBottom: '16px' }}>{aviso}</div>}
+
         {cargando ? (
           <div className={ui.empty}>Cargando directorio...</div>
         ) : negociosFiltrados.length === 0 ? (
@@ -210,9 +229,20 @@ export default function Directorio() {
                     ) : (
                       <span />
                     )}
-                    <Link href={`/usuario/${item.usuario_id || item.id}`} className={ui.verBtn}>
-                      Ver perfil
-                    </Link>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      {esAdmin && (
+                        <button
+                          type="button"
+                          className={`${ui.actionMini} ${ui.actionDanger}`}
+                          onClick={() => eliminarNegocio(item.id, item.nombre)}
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                      <Link href={`/usuario/${item.usuario_id || item.id}`} className={ui.verBtn}>
+                        Ver perfil
+                      </Link>
+                    </div>
                   </div>
                 </article>
               )

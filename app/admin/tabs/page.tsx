@@ -125,6 +125,17 @@ export default function AdminTabs() {
     setSugerencias((prev) => prev.filter((s) => s.id !== id))
   }
 
+  const eliminarUsuario = async (id: string, nombre: string) => {
+    if (!confirm(`¿Eliminar la cuenta de ${nombre}? Esto no se puede deshacer.`)) return
+    const { error } = await supabase.rpc('eliminar_perfil', { id_borrar: id })
+    if (error) {
+      setAviso('No se pudo eliminar la cuenta. Ejecuta supabase-admin-directorio.sql en Supabase.')
+      return
+    }
+    setUsuarios((prev) => prev.filter((u) => u.id !== id))
+    setAviso('Cuenta eliminada.')
+  }
+
   const suspenderUsuario = async (id: string) => {
     const { error } = await supabase.from('perfiles').update({ activo: false }).eq('id', id)
     setAviso(error ? 'No se pudo suspender el usuario.' : 'Usuario suspendido.')
@@ -266,6 +277,9 @@ export default function AdminTabs() {
                               <Link href={`/usuario/${usuario.id}`} className={ui.actionMini}>Ver</Link>
                               <button type="button" className={`${ui.actionMini} ${ui.actionDanger}`} onClick={() => suspenderUsuario(usuario.id)}>
                                 Suspender
+                              </button>
+                              <button type="button" className={`${ui.actionMini} ${ui.actionDanger}`} onClick={() => eliminarUsuario(usuario.id, usuario.nombre || 'Sin nombre')}>
+                                Eliminar
                               </button>
                             </div>
                           </td>
