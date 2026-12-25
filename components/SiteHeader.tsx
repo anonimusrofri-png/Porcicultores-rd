@@ -13,6 +13,7 @@ const enlaces = [
   { label: 'Marketplace', href: '/marketplace' },
   { label: 'Directorio', href: '/directorio' },
   { label: 'Precios', href: '/precios' },
+  { label: 'Reportar', href: '/reportar' },
   { label: 'Servicios', href: '/servicios' },
   { label: 'Sobre Nosotros', href: '/quienes-somos' },
 ]

@@ -142,7 +142,7 @@ export default function Marketplace() {
           </div>
           <div className={ui.headSide}>
             <Link href="/publicar" className={ui.btnGreen}>
-              + Publicar Anuncio
+              + Agregar publicación
             </Link>
           </div>
         </div>

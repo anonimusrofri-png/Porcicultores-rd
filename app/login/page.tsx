@@ -1,118 +1,171 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '../../lib/supabase'
+import { esCorreoAdmin } from '../../lib/admins'
+import Logo from '../../components/Logo'
+import ui from '../../components/ui.module.css'
 
-export default function Home() {
-  const [estaLogueado, setEstaLogueado] = useState(false)
-  const [cargando, setCargando] = useState(true)
+export default function LoginPage() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [verPassword, setVerPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [cargando, setCargando] = useState(false)
+  const [revisando, setRevisando] = useState(true)
+  const [sesion, setSesion] = useState<string | null>(null)
 
   useEffect(() => {
-    const verificarSesion = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      const tokenLocal = localStorage.getItem('token_porcicultores')
-      if (session || tokenLocal) {
-        setEstaLogueado(true)
-      } else {
-        setEstaLogueado(false)
+    const revisar = async () => {
+      try {
+        const { data } = await supabase.auth.getSession()
+        if (data.session?.user?.email) {
+          setSesion(data.session.user.email)
+        } else if (localStorage.getItem('token_porcicultores')) {
+          setSesion('')
+        } else {
+          setSesion(null)
+        }
+      } catch {
+        setSesion(null)
       }
-      setCargando(false)
+      setRevisando(false)
     }
-    verificarSesion()
+    revisar()
   }, [])
 
-  if (cargando) {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setCargando(true)
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
+      if (authError) {
+        setError('Correo o contraseña incorrectos. Verifica tus datos.')
+        setCargando(false)
+        return
+      }
+      localStorage.setItem('token_porcicultores', 'activo_usuario')
+      window.location.href = esCorreoAdmin(data.user?.email) ? '/admin/tabs' : '/perfil'
+    } catch {
+      setError('No se pudo iniciar sesión. Intenta de nuevo.')
+      setCargando(false)
+    }
+  }
+
+  const cerrarSesion = async () => {
+    localStorage.removeItem('token_porcicultores')
+    await supabase.auth.signOut()
+    setSesion(null)
+  }
+
+  if (revisando) {
     return (
-      <div style={{ textAlign: 'center', padding: '50px', color: '#64748B', fontFamily: 'sans-serif' }}>
-        Cargando...
+      <div className={ui.page}>
+        <div className={ui.empty}>Cargando...</div>
       </div>
     )
   }
 
-  // Si no está logueado, mostrar pantalla de bloqueo
-  if (!estaLogueado) {
-    return (
-      <div style={{ width: '100%', minHeight: '100vh', backgroundColor: '#F8FAFC', fontFamily: 'system-ui, -apple-system, sans-serif', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
-          <div style={{ backgroundColor: '#FFFFFF', padding: '40px 32px', borderRadius: '24px', border: '1px solid #E2E8F0', boxShadow: '0 10px 30px rgba(0,0,0,0.08)', textAlign: 'center', maxWidth: '460px', width: '100%' }}>
-            <div style={{ fontSize: '40px', marginBottom: '16px' }}>🔒</div>
-            <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 10px 0', color: '#0F172A', fontFamily: 'Georgia, serif' }}>
-              Acceso Exclusivo para Miembros
-            </h2>
-            <p style={{ fontSize: '14px', color: '#64748B', margin: '0 0 28px 0', lineHeight: '1.6' }}>
-              Crea una cuenta gratuita o inicia sesión para ver el marketplace, directorio, precios y reportes del mercado porcino.
-            </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <Link href="/registro" style={{ backgroundColor: '#C81D25', color: '#FFFFFF', padding: '12px 20px', borderRadius: '12px', textDecoration: 'none', fontSize: '14px', fontWeight: '700', flex: 1 }}>
-                Crear Cuenta
-              </Link>
-              <Link href="/login" style={{ backgroundColor: '#F1F5F9', color: '#0F172A', padding: '12px 20px', borderRadius: '12px', textDecoration: 'none', fontSize: '14px', fontWeight: '700', border: '1px solid #CBD5E1', flex: 1 }}>
-                Iniciar Sesión
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Si está logueado, mostrar inicio completo
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '20px', fontFamily: 'system-ui, -apple-system, sans-serif', backgroundColor: '#F8FAFC', minHeight: '100vh' }}>
-      
-      {/* Barra superior */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#FFFFFF', padding: '16px 24px', borderRadius: '16px', border: '1px solid #E2E8F0', marginBottom: '30px' }}>
-        <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#0B2545', margin: 0 }}>
-          Porcicultores RD
-        </h1>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <Link href="/admin" style={{ backgroundColor: '#0B2545', color: '#FFFFFF', padding: '8px 16px', borderRadius: '10px', textDecoration: 'none', fontSize: '13px', fontWeight: '700' }}>
-            Panel Admin
-          </Link>
-          <button 
-            onClick={() => {
-              localStorage.removeItem('token_porcicultores')
-              supabase.auth.signOut()
-              window.location.reload()
-            }}
-            style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: 'none', padding: '8px 16px', borderRadius: '10px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}
-          >
-            Cerrar Sesión
-          </button>
+    <div className={ui.authPage}>
+      <div className={ui.authCard}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '18px' }}>
+          <Logo href={null} tamano="pequeno" />
         </div>
-      </div>
 
-      {/* Contenido principal */}
-      <div style={{ textAlign: 'center', padding: '40px 20px', backgroundColor: '#FFFFFF', borderRadius: '20px', border: '1px solid #E2E8F0' }}>
-        <h2 style={{ fontSize: '32px', fontWeight: '800', color: '#0B2545', marginBottom: '10px' }}>
-          Bienvenido a la plataforma oficial
-        </h2>
-        <p style={{ fontSize: '16px', color: '#64748B', maxWidth: '600px', margin: '0 auto 30px auto' }}>
-          Explora el marketplace, consulta los precios actualizados del mercado porcino y conéctate con productores de todo el país.
+        <h1 className={ui.authTitle}>Iniciar Sesión</h1>
+        <p className={ui.authSub}>Entra a tu cuenta de Porcicultores RD</p>
+
+        {sesion !== null ? (
+          <>
+            <div className={ui.okBox} style={{ marginBottom: '16px', textAlign: 'center' }}>
+              Ya tienes una sesión iniciada.
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <Link href="/perfil" className={ui.submitRed} style={{ textAlign: 'center' }}>
+                Ir a Mi Perfil
+              </Link>
+              {esCorreoAdmin(sesion) && (
+                <Link href="/admin/tabs" className={ui.btnNavy} style={{ width: '100%' }}>
+                  Abrir Panel Admin
+                </Link>
+              )}
+              <button type="button" onClick={cerrarSesion} className={ui.btnGhost} style={{ width: '100%' }}>
+                Cerrar Sesión
+              </button>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={handleLogin}>
+            <div className={ui.formField}>
+              <label className={ui.formLabel} htmlFor="email">Correo electrónico <span className={ui.required}>*</span></label>
+              <input
+                id="email"
+                type="email"
+                className={ui.input}
+                required
+                autoComplete="email"
+                placeholder="correo@ejemplo.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+
+            <div className={ui.formField}>
+              <label className={ui.formLabel} htmlFor="password">Contraseña <span className={ui.required}>*</span></label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  id="password"
+                  type={verPassword ? 'text' : 'password'}
+                  className={ui.input}
+                  required
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  style={{ paddingRight: '44px' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setVerPassword((v) => !v)}
+                  aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: '#7A8CA3',
+                    display: 'flex',
+                    padding: '4px',
+                  }}
+                >
+                  {verPassword ? '🙈' : '👁'}
+                </button>
+              </div>
+            </div>
+
+            {error && <div className={ui.errorBox} style={{ marginBottom: '14px' }}>{error}</div>}
+
+            <button type="submit" className={ui.submitRed} disabled={cargando}>
+              {cargando ? 'Entrando...' : 'Iniciar Sesión'}
+            </button>
+          </form>
+        )}
+
+        <p className={ui.authTerms}>
+          <Link href="/recuperar" className={ui.authLink}>¿Olvidaste tu contraseña?</Link>
         </p>
-
-        {/* Tarjetas de acceso rápido (sin caracteres raros) */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginTop: '20px' }}>
-          
-          <Link href="/marketplace" style={{ padding: '24px', backgroundColor: '#EFF6FF', borderRadius: '16px', textDecoration: 'none', border: '1px solid #BFDBFE' }}>
-            <div style={{ fontSize: '16px', fontWeight: '700', color: '#1E3A8A' }}>Marketplace</div>
-            <div style={{ fontSize: '13px', color: '#64748B', marginTop: '4px' }}>Ver animales y publicaciones</div>
-          </Link>
-
-          <Link href="/directorio" style={{ padding: '24px', backgroundColor: '#F0FDF4', borderRadius: '16px', textDecoration: 'none', border: '1px solid #BBF7D0' }}>
-            <div style={{ fontSize: '16px', fontWeight: '700', color: '#166534' }}>Directorio</div>
-            <div style={{ fontSize: '13px', color: '#64748B', marginTop: '4px' }}>Contacta productores y granjas</div>
-          </Link>
-
-          <Link href="/precios" style={{ padding: '24px', backgroundColor: '#FEF3C7', borderRadius: '16px', textDecoration: 'none', border: '1px solid #FDE68A' }}>
-            <div style={{ fontSize: '16px', fontWeight: '700', color: '#92400E' }}>Precios</div>
-            <div style={{ fontSize: '13px', color: '#64748B', marginTop: '4px' }}>Consulta tarifas por provincia</div>
-          </Link>
-
-        </div>
+        <p className={ui.authTerms}>
+          ¿No tienes cuenta? <Link href="/registro" className={ui.authLink}>Crear cuenta</Link>
+        </p>
       </div>
-
     </div>
   )
 }

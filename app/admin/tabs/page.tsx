@@ -13,6 +13,9 @@ function conTiempo<T>(consulta: PromiseLike<T>, respaldo: T, ms = 6000): Promise
   ])
 }
 
+// 1 kilo = 2.20462 libras. La base guarda precio_libra.
+const LIBRAS_POR_KILO = 2.20462
+
 const rolClase = (rol: string) => {
   const r = (rol || '').toLowerCase()
   if (r.includes('veterin') || r.includes('suplidor') || r.includes('proveedor')) return ui.pillRoleBlue
@@ -141,9 +144,14 @@ export default function AdminTabs() {
     setAviso(error ? 'No se pudo suspender el usuario.' : 'Usuario suspendido.')
   }
 
-  const cambiarPrecio = (id: string, valor: string) => {
+  const cambiarPrecio = (id: string, valorKilo: string) => {
+    const kilo = Number(valorKilo) || 0
     setPrecios((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, precio_libra: Number(valor) || 0 } : p))
+      prev.map((p) =>
+        p.id === id
+          ? { ...p, precio_libra: Math.round((kilo / LIBRAS_POR_KILO) * 100) / 100 }
+          : p
+      )
     )
   }
 
@@ -362,7 +370,9 @@ export default function AdminTabs() {
               <div className={ui.adminCardHead}>
                 <h2 className={ui.adminCardTitle}>📊 Control de Precios de Referencia (RD$)</h2>
               </div>
-              <p className={ui.pubMeta} style={{ marginBottom: '10px' }}>Valores oficiales de mercado por provincia</p>
+              <p className={ui.pubMeta} style={{ marginBottom: '10px' }}>
+                Valores oficiales de mercado por provincia. Escribe el precio por kilo y la libra se calcula sola (1 kg = 2.20 lb).
+              </p>
 
               {precios.length === 0 ? (
                 <div className={ui.empty} style={{ padding: '20px 12px' }}>
@@ -375,31 +385,36 @@ export default function AdminTabs() {
                       <tr>
                         <th>Provincia</th>
                         <th>Producto</th>
-                        <th>Precio en RD$</th>
+                        <th>Precio RD$ / kg</th>
+                        <th>Equivalente / lb</th>
                         <th>Variación</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {precios.map((precio, i) => (
-                        <tr key={precio.id}>
-                          <td>{precio.provincia}</td>
-                          <td>Cerdo en pie</td>
-                          <td>
-                            <input
-                              className={ui.priceInput}
-                              type="number"
-                              step="0.01"
-                              value={precio.precio_libra ?? ''}
-                              onChange={(e) => cambiarPrecio(precio.id, e.target.value)}
-                              aria-label={`Precio de ${precio.provincia}`}
-                            />{' '}
-                            / lb
-                          </td>
-                          <td className={i % 3 === 0 ? ui.up : ui.flat}>
-                            {i % 3 === 0 ? '▲ +1.5%' : '● Estable'}
-                          </td>
-                        </tr>
-                      ))}
+                      {precios.map((precio, i) => {
+                        const kilo = Math.round((Number(precio.precio_libra) || 0) * LIBRAS_POR_KILO * 100) / 100
+                        return (
+                          <tr key={precio.id}>
+                            <td>{precio.provincia}</td>
+                            <td>Cerdo en pie</td>
+                            <td>
+                              <input
+                                className={ui.priceInput}
+                                type="number"
+                                step="0.01"
+                                value={kilo || ''}
+                                onChange={(e) => cambiarPrecio(precio.id, e.target.value)}
+                                aria-label={`Precio por kilo de ${precio.provincia}`}
+                              />{' '}
+                              / kg
+                            </td>
+                            <td className={ui.flat}>RD$ {(Number(precio.precio_libra) || 0).toFixed(2)} / lb</td>
+                            <td className={i % 3 === 0 ? ui.up : ui.flat}>
+                              {i % 3 === 0 ? '▲ +1.5%' : '● Estable'}
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>

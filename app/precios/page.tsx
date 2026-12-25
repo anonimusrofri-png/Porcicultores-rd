@@ -17,6 +17,13 @@ const provincias = [
 
 const variaciones = [1.5, 0.8, 1.1, -0.3, 2.0, 0, -0.5, 1.2, -0.8, 0.4]
 
+// 1 kilo = 2.20462 libras
+const LIBRAS_POR_KILO = 2.20462
+
+// La base guarda el precio por libra (precio_libra). Si existe precio_kilo, se usa ese.
+const kiloDe = (p: any) => Number(p.precio_kilo) || Number(p.precio_libra || 0) * LIBRAS_POR_KILO
+const libraDe = (p: any) => Number(p.precio_libra) || (Number(p.precio_kilo) || 0) / LIBRAS_POR_KILO
+
 function fechaHoy() {
   return new Date().toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' })
 }
@@ -73,13 +80,16 @@ export default function Precios() {
 
   const promedioLibra =
     precios.length > 0
-      ? Math.round((precios.reduce((s, p) => s + (p.precio_libra || 0), 0) / precios.length) * 100) / 100
+      ? Math.round((precios.reduce((s, p) => s + libraDe(p), 0) / precios.length) * 100) / 100
       : 138.5
 
   const promedioKilo =
     precios.length > 0
-      ? Math.round((precios.reduce((s, p) => s + (p.precio_kilo || 0), 0) / precios.length) * 100) / 100
-      : 0
+      ? Math.round((precios.reduce((s, p) => s + kiloDe(p), 0) / precios.length) * 100) / 100
+      : Math.round(138.5 * LIBRAS_POR_KILO * 100) / 100
+
+  const canalLibra = promedioKilo ? promedioKilo * 2 : 178
+  const canalKilo = canalLibra * LIBRAS_POR_KILO
 
   const preciosFiltrados =
     provinciaFiltro === 'Todas' ? precios : precios.filter((p) => p.provincia === provinciaFiltro)
@@ -87,9 +97,10 @@ export default function Precios() {
   const puntos = Number(periodo)
   const datosGrafica = Array.from({ length: 12 }, (_, i) => {
     const paso = Math.round((puntos / 11) * i)
+    const libra = promedioLibra - 4 + i * 0.42 + Math.sin(i) * 0.9
     return {
       dia: `${paso}`,
-      precio: Math.round((promedioLibra - 4 + i * 0.42 + Math.sin(i) * 0.9) * 100) / 100,
+      precio: Math.round(libra * LIBRAS_POR_KILO * 100) / 100,
     }
   })
 
@@ -144,12 +155,14 @@ export default function Precios() {
         <div className={ui.stats}>
           <div className={ui.statCard}>
             <p className={ui.statLabel}>Cerdo en Pie (Promedio)</p>
-            <p className={ui.statValue}>RD$ {promedioLibra.toFixed(2)} / lb</p>
+            <p className={ui.statValue}>RD$ {promedioKilo.toFixed(2)} / kg</p>
+            <p className={ui.pubMeta}>Equivale a RD$ {promedioLibra.toFixed(2)} / lb</p>
             <p className={`${ui.statFoot} ${ui.up}`}>▲ +1.2% esta semana</p>
           </div>
           <div className={ui.statCard}>
             <p className={ui.statLabel}>Cerdo en Canal</p>
-            <p className={ui.statValue}>RD$ {promedioKilo ? (promedioKilo * 2).toFixed(2) : '178.00'} / lb</p>
+            <p className={ui.statValue}>RD$ {canalKilo.toFixed(2)} / kg</p>
+            <p className={ui.pubMeta}>Equivale a RD$ {canalLibra.toFixed(2)} / lb</p>
             <p className={`${ui.statFoot} ${ui.flat}`}>● Estable</p>
           </div>
           <div className={ui.statCard}>
@@ -169,6 +182,9 @@ export default function Precios() {
             <div style={{ padding: '16px 16px 0' }}>
               <h2 className={ui.sideTitle}>Precios por Provincia y Categoría</h2>
             </div>
+            <p className={ui.hint} style={{ padding: '0 16px 10px' }}>
+              Precios por kilo. La libra se calcula automáticamente (1 kg = 2.20 lb).
+            </p>
             <div className={ui.tableWrap}>
               {preciosFiltrados.length === 0 ? (
                 <div className={ui.empty}>
@@ -180,23 +196,27 @@ export default function Precios() {
                     <tr>
                       <th>Producto</th>
                       <th>Provincia / Región</th>
-                      <th>Precio Mín.</th>
-                      <th>Precio Máx.</th>
-                      <th>Promedio</th>
+                      <th>Precio Mín. / kg</th>
+                      <th>Precio Máx. / kg</th>
+                      <th>Promedio / kg</th>
+                      <th>Equivalente / lb</th>
                       <th>Variación</th>
                     </tr>
                   </thead>
                   <tbody>
                     {preciosFiltrados.map((p, i) => {
                       const variacion = variaciones[i % variaciones.length]
-                      const precio = p.precio_libra || 0
+                      const precioKilo = kiloDe(p)
+                      const precioLibra = libraDe(p)
+                      const rango = 1.5 * LIBRAS_POR_KILO
                       return (
                         <tr key={p.id}>
                           <td>Cerdo en Pie (Engorde)</td>
                           <td>{p.provincia}</td>
-                          <td>RD$ {(precio - 1.5).toFixed(2)}</td>
-                          <td>RD$ {(precio + 1.5).toFixed(2)}</td>
-                          <td>RD$ {precio.toFixed(2)} / lb</td>
+                          <td>RD$ {(precioKilo - rango).toFixed(2)}</td>
+                          <td>RD$ {(precioKilo + rango).toFixed(2)}</td>
+                          <td><strong>RD$ {precioKilo.toFixed(2)} / kg</strong></td>
+                          <td className={ui.flat}>RD$ {precioLibra.toFixed(2)} / lb</td>
                           <td className={variacion > 0 ? ui.up : variacion < 0 ? ui.down : ui.flat}>
                             {variacion > 0 ? '▲ +' : variacion < 0 ? '▼ ' : '● '}
                             {variacion !== 0 ? `${variacion}%` : 'Estable'}
@@ -226,13 +246,13 @@ export default function Precios() {
                   <YAxis tick={{ fontSize: 10, fill: '#7A8CA3' }} axisLine={false} tickLine={false} domain={['dataMin - 1', 'dataMax + 1']} />
                   <Tooltip
                     contentStyle={{ backgroundColor: '#14284B', border: 'none', borderRadius: '8px', color: '#FFF', fontSize: '12px' }}
-                    formatter={(val: any) => [`RD$ ${val}`, '/lb']}
+                    formatter={(val: any) => [`RD$ ${val}`, '/kg']}
                   />
                   <Area type="monotone" dataKey="precio" stroke="#1E7A4C" strokeWidth={2.2} fill="url(#rentaPrecio)" dot={{ r: 2.5, fill: '#1E7A4C' }} />
                 </AreaChart>
               </ResponsiveContainer>
               <p style={{ textAlign: 'center', fontSize: '11px', color: '#7A8CA3', marginTop: '4px' }}>
-                Cerdo en Pie · RD$ por libra
+                Cerdo en Pie · RD$ por kilo (libra equivalente calculada)
               </p>
             </div>
 
