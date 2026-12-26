@@ -1,7 +1,12 @@
-﻿'use client'
+'use client'
+
 import { useState, useEffect, useRef } from 'react'
-import { supabase } from '../../lib/supabase'
 import Link from 'next/link'
+import { supabase } from '../../lib/supabase'
+import ui from '../../components/ui.module.css'
+
+const horaCorta = (fecha: string) =>
+  new Date(fecha).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })
 
 export default function Chat() {
   const [user, setUser] = useState<any>(null)
@@ -51,7 +56,6 @@ export default function Chat() {
     }
     setUser(usuarioAuth)
 
-    // Obtener todas las conversaciones
     const { data: msgs } = await supabase
       .from('mensajes')
       .select('*, emisor:perfiles!emisor_id(id, nombre, foto_perfil), receptor:perfiles!receptor_id(id, nombre, foto_perfil)')
@@ -73,6 +77,22 @@ export default function Chat() {
     const listaContactos = Array.from(contactosMap.values())
     setConversaciones(listaContactos)
     setCargando(false)
+
+    // Abrir directo la conversación cuando se llega desde un perfil: /chat?usuario=ID
+    const contactoParam = new URLSearchParams(window.location.search).get('usuario')
+    if (contactoParam && contactoParam !== usuarioAuth.id) {
+      const existente = listaContactos.find((c: any) => c.id === contactoParam)
+      if (existente) {
+        setChatActivo(existente)
+      } else {
+        const { data: perfilNuevo } = await supabase
+          .from('perfiles')
+          .select('id, nombre, foto_perfil')
+          .eq('id', contactoParam)
+          .maybeSingle()
+        if (perfilNuevo) setChatActivo(perfilNuevo)
+      }
+    }
   }
 
   const cargarMensajes = async (contactoId: string) => {
@@ -111,123 +131,126 @@ export default function Chat() {
     setEnviando(false)
   }
 
-  if (cargando) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC', fontFamily: "'Inter', sans-serif" }}>
-      <p style={{ color: '#64748B' }}>Cargando conversaciones...</p>
-    </div>
-  )
+  const iniciales = (nombre?: string) => (nombre || '?').slice(0, 2).toUpperCase()
+
+  if (cargando) {
+    return (
+      <main className={ui.page}>
+        <div className={ui.container}>
+          <p className={ui.subtitle}>Cargando conversaciones...</p>
+        </div>
+      </main>
+    )
+  }
 
   return (
-    <div style={{ maxWidth: '440px', margin: '0 auto', fontFamily: "'Inter', sans-serif", backgroundColor: '#FFFFFF', minHeight: '100vh', display: 'flex', flexDirection: 'column', boxShadow: '0 0 20px rgba(0,0,0,0.05)' }}>
-
-      {/* Encabezado Principal */}
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFF', position: 'sticky', top: 0, zIndex: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {chatActivo && (
-            <button onClick={() => setChatActivo(null)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#0253A3', padding: 0 }}>
-              ?
-            </button>
-          )}
-          <h1 style={{ fontSize: '18px', fontWeight: '700', color: '#1E293B', margin: 0 }}>
-            {chatActivo ? chatActivo.nombre : 'Mensajes Privados'}
-          </h1>
-        </div>
-        <Link href="/perfil" style={{ color: '#0253A3', textDecoration: 'none', fontSize: '13px', fontWeight: '600', backgroundColor: '#EFF6FF', padding: '6px 12px', borderRadius: '20px' }}>
-          Perfil
-        </Link>
-      </div>
-
-      {/* Lista de Conversaciones */}
-      {!chatActivo ? (
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          {conversaciones.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px 20px', color: '#94A3B8' }}>
-              <div style={{ fontSize: '40px', marginBottom: '10px' }}>??</div>
-              <p style={{ fontSize: '14px', margin: 0 }}>No tienes conversaciones activas.</p>
-              <p style={{ fontSize: '12px', marginTop: '4px' }}>Contacta a un vendedor desde las publicaciones.</p>
-            </div>
-          ) : (
-            conversaciones.map((conv) => (
-              <div key={conv.id} onClick={() => setChatActivo(conv)}
-                style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '16px 20px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer', transition: 'background-color 0.2s' }}>
-                <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0253A3', fontWeight: '700', fontSize: '18px', overflow: 'hidden', flexShrink: 0 }}>
-                  {conv.foto_perfil ? <img src={conv.foto_perfil} alt={conv.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : conv.nombre?.slice(0, 2).toUpperCase()}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                    <h3 style={{ fontSize: '15px', fontWeight: '600', color: '#1E293B', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{conv.nombre}</h3>
-                    <span style={{ fontSize: '11px', color: '#94A3B8' }}>{new Date(conv.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                  </div>
-                  <p style={{ fontSize: '13px', color: '#64748B', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {conv.ultimoMensaje}
-                  </p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      ) : (
-        /* Ventana de Conversaci n Activa */
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: 'calc(100vh - 60px)' }}>
-          {/*  rea de Mensajes */}
-          <div style={{ flex: 1, padding: '16px', overflowY: 'auto', backgroundColor: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {mensajes.map((m) => {
-              const esMio = m.emisor_id === user?.id
-              return (
-                <div key={m.id} style={{ display: 'flex', justifyContent: esMio ? 'flex-end' : 'flex-start' }}>
-                  <div style={{
-                    maxWidth: '75%',
-                    padding: '10px 14px',
-                    borderRadius: esMio ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-                    backgroundColor: esMio ? '#0253A3' : '#FFFFFF',
-                    color: esMio ? '#FFFFFF' : '#1E293B',
-                    boxShadow: esMio ? '0 2px 6px rgba(2, 83, 163, 0.2)' : '0 1px 3px rgba(0,0,0,0.05)',
-                    border: esMio ? 'none' : '1px solid #E2E8F0',
-                    fontSize: '14px',
-                    lineHeight: '1.4'
-                  }}>
-                    <p style={{ margin: 0 }}>{m.contenido}</p>
-                    <span style={{ display: 'block', fontSize: '10px', marginTop: '4px', textAlign: 'right', color: esMio ? 'rgba(255,255,255,0.7)' : '#94A3B8' }}>
-                      {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-            <div ref={messagesEndRef} />
+    <main className={ui.page}>
+      <div className={ui.container}>
+        <div className={ui.pageHead}>
+          <div>
+            <h1 className={ui.title}>Mensajes</h1>
+            <p className={ui.subtitle}>Habla directo con vendedores, compradores y transportistas.</p>
           </div>
-
-          {/* Formulario / Input de Env o */}
-          <form onSubmit={enviarMensaje} style={{ padding: '12px 16px', backgroundColor: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <input
-              type="text"
-              placeholder="Escribe un mensaje..."
-              value={nuevoMensaje}
-              onChange={(e) => setNuevoMensaje(e.target.value)}
-              style={{ flex: 1, padding: '12px 16px', borderRadius: '24px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '14px', outline: 'none', color: '#1E293B' }}
-            />
-            <button
-              type="submit"
-              disabled={enviando || !nuevoMensaje.trim()}
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '50%',
-                backgroundColor: nuevoMensaje.trim() ? '#0253A3' : '#E2E8F0',
-                color: 'white',
-                border: 'none',
-                cursor: nuevoMensaje.trim() ? 'pointer' : 'default',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '16px',
-                transition: 'background-color 0.2s'
-              }}>
-              ?
-            </button>
-          </form>
+          <div className={ui.headSide}>
+            <Link href="/perfil" className={ui.btnGhost}>Mi perfil</Link>
+          </div>
         </div>
-      )}
-    </div>
+
+        <div className={ui.chatShell}>
+          <aside className={`${ui.chatSide} ${chatActivo ? ui.chatSideHiddenMobile : ''}`}>
+            {conversaciones.length === 0 ? (
+              <div className={ui.chatEmpty}>
+                <strong>No tienes conversaciones</strong>
+                <span>Escribe a un vendedor desde el marketplace o desde su perfil.</span>
+                <Link href="/marketplace" className={ui.btnGreen}>Ir al marketplace</Link>
+              </div>
+            ) : (
+              conversaciones.map((conv) => (
+                <button
+                  key={conv.id}
+                  type="button"
+                  onClick={() => setChatActivo(conv)}
+                  className={`${ui.chatItem} ${chatActivo?.id === conv.id ? ui.chatItemActive : ''}`}
+                >
+                  <span className={ui.chatAvatar}>
+                    {conv.foto_perfil
+                      ? <img src={conv.foto_perfil} alt={conv.nombre || 'Contacto'} />
+                      : iniciales(conv.nombre)}
+                  </span>
+                  <span className={ui.chatItemText}>
+                    <span className={ui.chatItemName}>{conv.nombre || 'Usuario'}</span>
+                    <span className={ui.chatItemLast}>{conv.ultimoMensaje}</span>
+                  </span>
+                </button>
+              ))
+            )}
+          </aside>
+
+          <section className={`${ui.chatMain} ${chatActivo ? '' : ui.chatMainHiddenMobile}`}>
+            {!chatActivo ? (
+              <div className={ui.chatEmpty}>
+                <strong>Selecciona una conversación</strong>
+                <span>Tus mensajes aparecerán aquí.</span>
+              </div>
+            ) : (
+              <>
+                <div className={ui.chatHead}>
+                  <button
+                    type="button"
+                    className={ui.chatBack}
+                    aria-label="Volver a la lista"
+                    onClick={() => setChatActivo(null)}
+                  >
+                    ←
+                  </button>
+                  <span className={ui.chatAvatar}>
+                    {chatActivo.foto_perfil
+                      ? <img src={chatActivo.foto_perfil} alt={chatActivo.nombre || 'Contacto'} />
+                      : iniciales(chatActivo.nombre)}
+                  </span>
+                  <div className={ui.chatItemText}>
+                    <p className={ui.chatItemName}>{chatActivo.nombre || 'Usuario'}</p>
+                    <Link href={`/usuario/${chatActivo.id}`} className={ui.chatItemLast}>
+                      Ver perfil
+                    </Link>
+                  </div>
+                </div>
+
+                <div className={ui.chatBody}>
+                  {mensajes.map((m) => {
+                    const esMio = m.emisor_id === user?.id
+                    return (
+                      <div key={m.id} className={`${ui.bubble} ${esMio ? ui.bubbleMe : ui.bubbleOther}`}>
+                        {m.contenido}
+                        <span className={ui.bubbleTime}>{horaCorta(m.created_at)}</span>
+                      </div>
+                    )
+                  })}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                <form onSubmit={enviarMensaje} className={ui.chatForm}>
+                  <input
+                    className={ui.input}
+                    type="text"
+                    placeholder="Escribe un mensaje..."
+                    value={nuevoMensaje}
+                    onChange={(e) => setNuevoMensaje(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className={ui.chatSend}
+                    disabled={enviando || !nuevoMensaje.trim()}
+                    aria-label="Enviar mensaje"
+                  >
+                    ➤
+                  </button>
+                </form>
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+    </main>
   )
 }
