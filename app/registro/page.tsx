@@ -2,8 +2,47 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { supabase } from '../../lib/supabase'
+import { esCorreoAdmin } from '../../lib/admins'
 import Logo from '../../components/Logo'
 import ui from '../../components/ui.module.css'
+
+const MAX_BYTES = 5 * 1024 * 1024
+
+async function comprimirImagen(file: File): Promise<Blob> {
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => reject(new Error('No se pudo leer la imagen. Usa una foto JPG o PNG.'))
+      image.src = objectUrl
+    })
+
+    const MAX_LADO = 1200
+    const escala = Math.min(1, MAX_LADO / Math.max(img.width, img.height))
+    const ancho = Math.max(1, Math.round(img.width * escala))
+    const alto = Math.max(1, Math.round(img.height * escala))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = ancho
+    canvas.height = alto
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('El navegador no pudo procesar la imagen.')
+
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, ancho, alto)
+    ctx.drawImage(img, 0, 0, ancho, alto)
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.85)
+    )
+    if (!blob) throw new Error('No se pudo preparar la foto.')
+    return blob
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
 
 export default function RegistroPage() {
   const [nombre, setNombre] = useState('')
@@ -11,14 +50,12 @@ export default function RegistroPage() {
   const [password, setPassword] = useState('')
   const [telefono, setTelefono] = useState('')
   const [provincia, setProvincia] = useState('')
-  const [tipoUsuario, setTipoUsuario] = useState('Comprador')
+  const [tipoUsuario, setTipoUsuario] = useState('comprador')
   const [verPassword, setVerPassword] = useState(false)
-
-  const handleRegister = (e: React.FormEvent) => {
-    e.preventDefault()
-    localStorage.setItem('token_porcicultores', 'activo_usuario')
-    window.location.href = '/'
-  }
+  const [fotoPerfil, setFotoPerfil] = useState<File | null>(null)
+  const [previstaFoto, setPrevistaFoto] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const [cargando, setCargando] = useState(false)
 
   const provinciasRD = [
     'Azua', 'Bahoruco', 'Barahona', 'Dajabón', 'Distrito Nacional', 'Duarte', 'Elías Piña',
@@ -28,6 +65,122 @@ export default function RegistroPage() {
     'San José de Ocoa', 'San Juan', 'San Pedro de Macorís', 'Sánchez Ramírez', 'Santiago',
     'Santiago Rodríguez', 'Santo Domingo', 'Valverde',
   ]
+
+  const handleFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('La foto debe ser una imagen JPG o PNG.')
+      return
+    }
+    if (previstaFoto) URL.revokeObjectURL(previstaFoto)
+    setError('')
+    setFotoPerfil(file)
+    setPrevistaFoto(URL.createObjectURL(file))
+  }
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+
+    if (!nombre.trim() || !email.trim() || !password || !telefono.trim() || !provincia) {
+      setError('Completa todos los campos obligatorios.')
+      return
+    }
+    if (!fotoPerfil) {
+      setError('La foto de perfil es obligatoria.')
+      return
+    }
+    if (password.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres.')
+      return
+    }
+
+    setCargando(true)
+
+    try {
+      // La foto se reduce y se convierte a JPG para que pese menos de 5MB.
+      let fotoBlob: Blob
+      try {
+        fotoBlob = await comprimirImagen(fotoPerfil)
+      } catch (err: any) {
+        setError(err?.message || 'No se pudo procesar la foto. Prueba con otra imagen.')
+        setCargando(false)
+        return
+      }
+
+      if (fotoBlob.size > MAX_BYTES) {
+        setError('La foto sigue pesando más de 5MB. Usa una imagen más pequeña.')
+        setCargando(false)
+        return
+      }
+
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+      })
+
+      if (authError) {
+        const msg = authError.message.toLowerCase()
+        if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
+          setError('Este correo ya tiene una cuenta. Inicia sesión.')
+        } else {
+          setError('No se pudo crear la cuenta: ' + authError.message)
+        }
+        setCargando(false)
+        return
+      }
+
+      if (!data.user) {
+        setError('No se pudo crear la cuenta. Intenta de nuevo.')
+        setCargando(false)
+        return
+      }
+
+      let fotoUrl: string | null = null
+      let uploadErrorMsg = ''
+      const fileName = `perfil_${data.user.id}_${Date.now()}.jpg`
+
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from('publicaciones')
+        .upload(fileName, fotoBlob, { contentType: 'image/jpeg', upsert: true })
+
+      if (uploadError) {
+        uploadErrorMsg = uploadError.message
+      } else if (uploadData) {
+        const { data: urlData } = supabase.storage.from('publicaciones').getPublicUrl(fileName)
+        fotoUrl = urlData.publicUrl
+      }
+
+      const { error: perfilError } = await supabase.from('perfiles').upsert({
+        id: data.user.id,
+        nombre: nombre.trim(),
+        tipo: tipoUsuario,
+        provincia,
+        telefono: telefono.trim(),
+        whatsapp: telefono.trim(),
+        foto_perfil: fotoUrl,
+      })
+
+      if (perfilError) {
+        setError('Error al crear el perfil: ' + perfilError.message)
+        setCargando(false)
+        return
+      }
+
+      if (uploadErrorMsg) {
+        setError('Tu cuenta se creó, pero la foto no se pudo subir: ' + uploadErrorMsg)
+        setCargando(false)
+        return
+      }
+
+      localStorage.setItem('token_porcicultores', 'activo_usuario')
+      window.location.href = esCorreoAdmin(data.user.email) ? '/admin/tabs' : '/'
+    } catch {
+      setError('No se pudo completar el registro. Intenta de nuevo.')
+      setCargando(false)
+    }
+  }
 
   return (
     <div className={ui.authPage}>
@@ -43,11 +196,37 @@ export default function RegistroPage() {
           <div className={ui.photoBox}>
             <p className={ui.photoTitle}>👤 Foto de perfil <span className={ui.required}>*</span></p>
             <p className={ui.photoSub}>Obligatoria para la verificación de usuario</p>
+
+            {previstaFoto && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px' }}>
+                <img
+                  src={previstaFoto}
+                  alt="Vista previa de la foto de perfil"
+                  style={{
+                    width: '88px',
+                    height: '88px',
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    border: '2px solid #1E7A4C',
+                  }}
+                />
+              </div>
+            )}
+
             <label className={ui.photoBtn}>
-              📎 Subir foto
-              <input type="file" accept="image/*" required style={{ display: 'none' }} />
+              {fotoPerfil ? '📎 Cambiar foto' : '📎 Subir foto'}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFoto}
+                style={{ display: 'none' }}
+              />
             </label>
-            <p className={ui.photoHint}>Formatos aceptados: JPG, PNG (máx. 5MB)</p>
+            <p className={ui.photoHint}>
+              {fotoPerfil
+                ? 'Foto seleccionada. La ajustamos automáticamente para que pese menos de 5MB.'
+                : 'Formatos aceptados: JPG, PNG (máx. 5MB). Si pesa más, la reducimos automáticamente.'}
+            </p>
           </div>
 
           <div className={ui.formField}>
@@ -58,11 +237,11 @@ export default function RegistroPage() {
               value={tipoUsuario}
               onChange={(e) => setTipoUsuario(e.target.value)}
             >
-              <option value="Comprador">Comprador - Busco cerdos e insumos</option>
-              <option value="Vendedor">Vendedor - Vendo animales porcinos</option>
-              <option value="Consumidor">Consumidor - Productos procesados</option>
-              <option value="Transportista">Transportista - Traslado de animales</option>
-              <option value="Servicios">Servicios - Veterinario / Agroveterinaria</option>
+              <option value="comprador">Comprador - Busco cerdos e insumos</option>
+              <option value="vendedor">Vendedor - Vendo animales porcinos</option>
+              <option value="consumidor">Consumidor - Productos procesados</option>
+              <option value="transportista">Transportista - Traslado de animales</option>
+              <option value="servicios">Servicios - Veterinario / Agroveterinaria</option>
             </select>
           </div>
 
@@ -155,7 +334,11 @@ export default function RegistroPage() {
             </select>
           </div>
 
-          <button type="submit" className={ui.submitRed}>Registrarse</button>
+          {error && <div className={ui.errorBox} style={{ marginBottom: '14px' }}>{error}</div>}
+
+          <button type="submit" className={ui.submitRed} disabled={cargando}>
+            {cargando ? 'Creando cuenta...' : 'Registrarse'}
+          </button>
         </form>
 
         <p className={ui.authTerms}>
